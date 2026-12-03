@@ -62,9 +62,9 @@ from app.services.homepage_service import (
 from app.db.session import get_db
 from app.models import *
 from app.schemas import *
-from notifications import send_seller_notification, send_support_reply_notification
-import search_sync
-import search_service
+from app.integrations.notifications import send_seller_notification, send_support_reply_notification
+from app.search import search_sync
+from app.search import search_service
 
 logger = logging.getLogger(__name__)
 
@@ -316,7 +316,7 @@ _UNIT_TOKENS = {"inch", "inches", "cm", "mm", "gb", "tb", "mb", "oz", "ml", "kg"
 def _extract_product_head_nouns(name: str) -> tuple[str, str]:
     """Extract normalized last-1 and last-2 meaningful nouns from a product title for substitute detection."""
     import re
-    from taxonomy import TAXONOMY_REGISTRY
+    from app.search.taxonomy import TAXONOMY_REGISTRY
 
     tokens = [t for t in re.findall(r"[a-z0-9]+", (name or "").lower()) if not t.isdigit()]
     clean = [
@@ -380,9 +380,9 @@ def get_cart_cross_sell_recommendations(
     import math
     from sqlalchemy import func
     from app.models.order import Order, OrderItem
-    from embeddings import cosine_similarity
+    from app.search.embeddings import cosine_similarity
     from app.services.homepage_service import serialize_public_product_model
-    from product_visibility import public_product_filters, effective_product_stock
+    from app.search.product_visibility import public_product_filters, effective_product_stock
 
     clean_ids = list(dict.fromkeys(int(pid) for pid in payload.product_ids if isinstance(pid, int) and pid > 0))
     if not clean_ids:

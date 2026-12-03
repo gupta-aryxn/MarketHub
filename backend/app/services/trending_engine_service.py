@@ -37,7 +37,7 @@ from app.services.external_trend_service import external_trend_service
 from app.services.trend_ai_service import trend_ai_service
 from app.services.trend_intelligence_service import trend_intelligence_service
 from app.services.trending_scorer import ScoredTrendingProduct, trending_scorer
-from product_visibility import public_product_filters
+from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger(__name__)
 

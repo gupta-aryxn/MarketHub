@@ -77,6 +77,12 @@ class Product(Base):
         cascade="all, delete-orphan",
         order_by="ProductVariant.id.asc()",
     )
+    enrichment_drafts = relationship(
+        "ProductEnrichmentDraft",
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductEnrichmentDraft.created_at.desc()",
+    )
 
 
 class ProductVariant(Base):
@@ -231,3 +237,49 @@ class SearchSyncOutbox(Base):
     __table_args__ = (
         Index("ix_search_sync_outbox_poll", "status", "next_retry_at"),
     )
+
+
+class ProductEnrichmentDraft(Base):
+    """Staging drafts for AI-generated product descriptions and enriched catalog specifications."""
+    __tablename__ = "product_enrichment_drafts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(
+        Integer,
+        ForeignKey("products.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    original_description_snapshot = Column(Text, nullable=True)
+    generated_description = Column(Text, nullable=False)
+    generated_feature_bullets = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False, default=list)
+    extracted_specifications = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False, default=dict)
+    source_citations = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False, default=list)
+    generation_type = Column(String(50), nullable=False)  # EXTERNAL_RESEARCH, CATALOG_BASED_AI
+    generation_model = Column(String(100), nullable=False)
+    confidence_score = Column(Numeric(4, 2), nullable=False, default=1.0)
+    validation_status = Column(String(20), nullable=False, default="PASSED")  # PASSED, WARNING, FAILED
+    validation_errors = Column(JSONB().with_variant(JSON, "sqlite"), nullable=False, default=list)
+    review_status = Column(String(20), nullable=False, default="PENDING_REVIEW")  # PENDING_REVIEW, APPROVED, REJECTED
+    processing_error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_product_pending_draft",
+            "product_id",
+            unique=True,
+            postgresql_where=(Column("review_status") == "PENDING_REVIEW"),
+            sqlite_where=(Column("review_status") == "PENDING_REVIEW"),
+        ),
+        Index("ix_product_enrichment_drafts_review_status", "review_status"),
+        Index("ix_product_enrichment_drafts_validation_status", "validation_status"),
+        Index("ix_product_enrichment_drafts_created_at", "created_at"),
+    )
+
+    product = relationship("Product", back_populates="enrichment_drafts")
+    reviewer = relationship("User", foreign_keys=[reviewed_by])
+

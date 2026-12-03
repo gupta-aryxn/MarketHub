@@ -19,10 +19,10 @@ from app.models.user import SellerApplication, User
 from app.services.cart_service import build_cart_response
 from app.services.homepage_service import _METADATA_CACHE, invalidate_homepage_metadata_cache
 from app.services.offer_service import apply_active_offers_to_public_items
-from main import app
-from product_document import build_product_document, build_product_documents
-from search_service import normalize_meilisearch_hit
-import search_sync
+from app.main import app
+from app.search.product_document import build_product_document, build_product_documents
+from app.search.search_service import normalize_meilisearch_hit
+from app.search import search_sync
 
 
 @pytest.fixture()

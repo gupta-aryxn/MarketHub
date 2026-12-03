@@ -33,7 +33,7 @@ from app.models.seller_offer import SellerOffer
 from app.models.admin import AdminAuditLog
 from app.models.homepage import HomepageRankingsCache
 from app.api.routes.homepage import get_public_homepage, admin_refresh_homepage_rankings
-from main import app
+from app.main import app
 
 
 def mock_request(method="POST", path="/api/admin/homepage/rankings/refresh") -> Request:

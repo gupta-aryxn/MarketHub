@@ -123,8 +123,10 @@ def test_sales_trend_bar_click_regression(db, test_seller, test_category):
     db.refresh(prod1)
     db.refresh(prod2)
 
-    # 2026-11-03 in Asia/Kolkata (UTC: 2026-11-03 07:00:00)
-    target_dt = datetime(2026, 11, 3, 12, 30, 0, tzinfo=KOLKATA_TZ).astimezone(timezone.utc)
+    today_kolkata = get_kolkata_today()
+    mtd_day = today_kolkata.replace(day=1)
+    mtd_date_str = mtd_day.strftime("%Y-%m-%d")
+    target_dt = datetime(mtd_day.year, mtd_day.month, mtd_day.day, 12, 30, 0, tzinfo=KOLKATA_TZ).astimezone(timezone.utc)
 
     # Order #10: CANCELLED
     ord10 = Order(
@@ -211,8 +213,8 @@ def test_sales_trend_bar_click_regression(db, test_seller, test_category):
     # 1. Verify get_seller_analytics for 2026-11-03
     analytics = get_seller_analytics(
         period="custom",
-        start_date="2026-11-03",
-        end_date="2026-11-03",
+        start_date=mtd_date_str,
+        end_date=mtd_date_str,
         seller=test_seller,
         db=db,
     )
@@ -222,14 +224,14 @@ def test_sales_trend_bar_click_regression(db, test_seller, test_category):
 
     trend = analytics["sales_trend"]
     assert len(trend) == 1
-    assert trend[0]["date"] == "2026-11-03"
+    assert trend[0]["date"] == mtd_date_str
     assert trend[0]["sales"] == 1598.0
     assert trend[0]["orders"] == 2
 
-    # 2. Verify list_seller_orders with NON_CANCELLED and order_date=2026-11-03
+    # 2. Verify list_seller_orders with NON_CANCELLED and order_date=mtd_date_str
     paged_orders = list_seller_orders(
         status="NON_CANCELLED",
-        order_date="2026-11-03",
+        order_date=mtd_date_str,
         limit=50,
         offset=0,
         seller=test_seller,

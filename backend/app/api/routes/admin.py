@@ -60,15 +60,15 @@ from app.db.session import get_db
 from app.core.search import build_search_clause
 from app.models import *
 from app.schemas import *
-from notifications import send_seller_notification, send_support_reply_notification
-import search_sync
-import search_service
+from app.integrations.notifications import send_seller_notification, send_support_reply_notification
+from app.search import search_sync
+from app.search import search_service
 
 
 import sys
-import notifications
+from app.integrations import notifications
 from fastapi import BackgroundTasks
-from notifications import (
+from app.integrations.notifications import (
     dispatch_seller_notification_background,
     dispatch_support_reply_background,
     extract_attempt_count,
@@ -85,8 +85,8 @@ from notifications import (
 )
 
 def get_smtp_config():
-    if "main" in sys.modules and hasattr(sys.modules["main"], "get_smtp_config"):
-        main_mod = sys.modules["main"]
+    main_mod = sys.modules.get("app.main") or sys.modules.get("main")
+    if main_mod and hasattr(main_mod, "get_smtp_config"):
         try:
             from unittest.mock import Mock
             if isinstance(getattr(main_mod, "get_smtp_config"), Mock):
@@ -2126,6 +2126,8 @@ def retry_return_notification(
             detail=f"Maximum retry attempts ({MAX_NOTIFICATION_RETRIES}) exceeded for this return notification.",
         )
 
+    fn: Any
+    kwargs: Dict[str, Any]
     if ev == "REQUESTED":
         fn = send_return_requested_notification
         kwargs = dict(
@@ -2146,7 +2148,8 @@ def retry_return_notification(
         )
 
     if background_tasks:
-        background_tasks.add_task(fn, **kwargs)
+        bg_tasks: Any = background_tasks
+        bg_tasks.add_task(fn, **kwargs)
         return {"success": True, "message": f"Return {ev.lower()} notification retry scheduled.", "delivery_status": "PENDING"}
     else:
         success, msg = fn(**kwargs)
@@ -4704,7 +4707,8 @@ def resume_admin_offer(
         )
 
     now = get_current_utc_time()
-    if now > ensure_utc(offer.end_date):
+    end_dt = ensure_utc(offer.end_date)
+    if end_dt is not None and now > end_dt:
         offer.status = "EXPIRED"
         search_sync.enqueue_product_sync(db, offer.product_id)
         db.commit()
@@ -4716,7 +4720,7 @@ def resume_admin_offer(
 
     prev_status = offer.status
     start_dt = ensure_utc(offer.start_date)
-    offer.status = "ACTIVE" if now >= start_dt else "SCHEDULED"
+    offer.status = "ACTIVE" if (start_dt is None or now >= start_dt) else "SCHEDULED"
     offer.paused_by_admin = False
     offer.admin_action_reason = None
 

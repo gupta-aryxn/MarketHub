@@ -31,8 +31,8 @@ from app.schemas.base import (
 from app.services.llm_provider import get_llm_manager
 from app.services.offer_service import get_effective_pricing
 from app.services.similarity_service import get_similar_products
-from embeddings import cosine_similarity
-from product_visibility import public_product_filters
+from app.search.embeddings import cosine_similarity
+from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger("markethub.pdp_ai")
 

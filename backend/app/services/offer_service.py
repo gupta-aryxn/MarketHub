@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from app.models.seller_offer import SellerOffer
 from app.models.product import Product, ProductVariant, Category
 from app.models.user import User, SellerApplication
-import search_sync
+from app.search import search_sync
 import logging
 
 logger = logging.getLogger(__name__)

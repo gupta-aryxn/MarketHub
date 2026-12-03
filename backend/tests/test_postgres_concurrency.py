@@ -26,7 +26,7 @@ from app.schemas.base import OrderCreateRequest, DirectBuyItem
 from app.api.routes.orders import create_customer_order
 from app.services.product_service import _sync_parent_stock_from_variants
 from app.services.order_service import _restore_order_item_inventory
-from search_sync_worker import SearchSyncWorker
+from app.workers.search_sync_worker import SearchSyncWorker
 from datetime import datetime, timezone, timedelta
 import uuid
 

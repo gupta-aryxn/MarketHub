@@ -23,14 +23,14 @@ from meilisearch.errors import MeilisearchCommunicationError, MeilisearchApiErro
 from app.db.session import Base
 from app.models.user import User, SellerApplication
 from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
-from search_sync import (
+from app.search.search_sync import (
     enqueue_product_sync,
     enqueue_product_removal,
     enqueue_seller_sync,
     enqueue_reconciliation,
     get_persistent_outbox_status,
 )
-from search_sync_worker import SearchSyncWorker, sanitize_error
+from app.workers.search_sync_worker import SearchSyncWorker, sanitize_error
 
 
 @pytest.fixture(scope="module")
@@ -124,7 +124,7 @@ def test_worker_retries_on_meilisearch_communication_error(db, sample_merchant_a
     worker = SearchSyncWorker(db_factory=lambda: db)
 
     # Mock Meilisearch to simulate service outage / network drop
-    with patch("search_sync_worker.get_products_index") as mock_get_index:
+    with patch("app.workers.search_sync_worker.get_products_index") as mock_get_index:
         mock_get_index.side_effect = MeilisearchCommunicationError("Connection refused to http://127.0.0.1:7700")
 
         # Claim batch
@@ -153,7 +153,7 @@ def test_worker_dead_letter_queue_on_max_retries(db, sample_merchant_and_product
 
     worker = SearchSyncWorker(db_factory=lambda: db)
 
-    with patch("search_sync_worker.get_products_index") as mock_get_index:
+    with patch("app.workers.search_sync_worker.get_products_index") as mock_get_index:
         mock_get_index.side_effect = MeilisearchCommunicationError("Unprocessable entity error from Meilisearch")
 
         # Claim and process final attempt
@@ -207,8 +207,8 @@ def test_worker_success_when_meilisearch_healthy(db, sample_merchant_and_product
     mock_client = MagicMock()
     mock_client.wait_for_task.return_value = MagicMock(status="succeeded")
 
-    with patch("search_sync_worker.get_products_index", return_value=mock_index), \
-         patch("search_sync_worker.get_meilisearch_client", return_value=mock_client):
+    with patch("app.workers.search_sync_worker.get_products_index", return_value=mock_index), \
+         patch("app.workers.search_sync_worker.get_meilisearch_client", return_value=mock_client):
 
         claimed = worker.claim_jobs(db)
         assert job.id in claimed
@@ -249,8 +249,8 @@ def test_idempotent_rebuilding_of_latest_db_state(db, sample_merchant_and_produc
     mock_client = MagicMock()
     mock_client.wait_for_task.return_value = MagicMock(status="succeeded")
 
-    with patch("search_sync_worker.get_products_index", return_value=mock_index), \
-         patch("search_sync_worker.get_meilisearch_client", return_value=mock_client):
+    with patch("app.workers.search_sync_worker.get_products_index", return_value=mock_index), \
+         patch("app.workers.search_sync_worker.get_meilisearch_client", return_value=mock_client):
 
         claimed = worker.claim_jobs(db)
         success = worker.process_job(db, job.id)

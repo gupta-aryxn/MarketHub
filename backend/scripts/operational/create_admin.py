@@ -4,9 +4,9 @@ import os
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
-from database import SessionLocal
-from models import User
-from auth import hash_password
+from app.db.session import SessionLocal
+from app.models import User
+from app.core.auth import hash_password
 
 load_dotenv()
 

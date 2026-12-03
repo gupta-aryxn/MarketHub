@@ -65,8 +65,14 @@ backend/uploads/*
 
 # Backups and temporary files
 backups/
+infrastructure/archive/
+infrastructure/scratch/
 scratch/
 backend/scratch/
 
 # Logs
 *.log
+# Frontend monorepo build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/

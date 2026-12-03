@@ -24,8 +24,8 @@ from app.models.product import Product, ProductEmbedding
 from app.models.user import SellerApplication
 from app.schemas.base import PublicProductItem
 from app.services.homepage_service import serialize_public_product_model
-from embeddings import cosine_similarity
-from product_visibility import public_product_filters
+from app.search.embeddings import cosine_similarity
+from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger("markethub.similarity.service")
 

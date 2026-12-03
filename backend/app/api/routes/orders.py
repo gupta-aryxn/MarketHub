@@ -68,7 +68,7 @@ from app.services.offer_service import get_effective_pricing
 from app.db.session import get_db
 from app.models import *
 from app.schemas import *
-from notifications import (
+from app.integrations.notifications import (
     send_seller_notification,
     send_support_reply_notification,
     send_order_confirmation_notification,
@@ -77,8 +77,8 @@ from notifications import (
     send_seller_order_cancellation_notification,
     send_return_requested_notification,
 )
-import search_sync
-import search_service
+from app.search import search_sync
+from app.search import search_service
 
 logger = logging.getLogger(__name__)
 
@@ -1009,8 +1009,9 @@ def get_return_evidence(
     if not is_authorized:
         raise HTTPException(status_code=404, detail="Evidence file not found")
 
-    private_root = getattr(sys.modules.get("main"), "RETURN_UPLOAD_DIR", RETURN_UPLOAD_DIR)
-    legacy_root = getattr(sys.modules.get("main"), "LEGACY_RETURN_UPLOAD_DIR", LEGACY_RETURN_UPLOAD_DIR)
+    main_mod = sys.modules.get("app.main") or sys.modules.get("main")
+    private_root = getattr(main_mod, "RETURN_UPLOAD_DIR", RETURN_UPLOAD_DIR)
+    legacy_root = getattr(main_mod, "LEGACY_RETURN_UPLOAD_DIR", LEGACY_RETURN_UPLOAD_DIR)
     private_path = os.path.join(private_root, filename)
     legacy_path = os.path.join(legacy_root, filename)
     file_path = private_path if os.path.isfile(private_path) else legacy_path

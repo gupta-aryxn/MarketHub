@@ -7,7 +7,7 @@ from app.models.product import Product, ProductVariant
 from app.core.config import PRODUCT_UPLOAD_DIR
 
 try:
-    from product_visibility import effective_product_stock
+    from app.search.product_visibility import effective_product_stock
 except ImportError:
     from app.search.product_visibility import effective_product_stock
 

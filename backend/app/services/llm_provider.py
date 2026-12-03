@@ -509,9 +509,9 @@ class OllamaLLMProvider(BaseLLMProvider):
             "format": "json",
             "think": False,
             "options": {
-                "temperature": 0.1,
+                "temperature": 0.2,
                 "num_predict": max_tokens,
-                "repeat_penalty": 1.05,
+                "repeat_penalty": 1.15,
             },
         }
         eff_timeout = timeout_seconds if timeout_seconds is not None else self.timeout_seconds

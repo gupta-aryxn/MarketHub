@@ -62,13 +62,13 @@ from app.services.homepage_service import (
 from app.db.session import get_db
 from app.models import *
 from app.schemas import *
-from notifications import (
+from app.integrations.notifications import (
     send_seller_notification,
     send_support_reply_notification,
     send_support_query_acknowledgment_notification,
 )
-import search_sync
-import search_service
+from app.search import search_sync
+from app.search import search_service
 
 logger = logging.getLogger(__name__)
 

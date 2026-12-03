@@ -14,8 +14,8 @@ env_path = os.path.join(backend_dir, ".env")
 load_dotenv(dotenv_path=env_path)
 load_dotenv()
 
-from database import Base, DATABASE_URL
-import models
+from app.db.session import Base, DATABASE_URL
+from app import models
 
 config = context.config
 

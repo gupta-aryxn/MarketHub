@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 from starlette.testclient import TestClient
 
-from main import app
+from app.main import app
 from app.db.session import get_db
 from app.services.pdp_ai_service import UNSPECIFIED_ANSWER
 

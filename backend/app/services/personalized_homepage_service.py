@@ -30,12 +30,12 @@ from app.models.order import Order, OrderItem
 from app.models.product import Product, ProductEmbedding
 from app.models.wishlist import Wishlist, WishlistItem
 from app.services.ranking_service import get_cached_ranking_products
-from embeddings import cosine_similarity
+from app.search.embeddings import cosine_similarity
 
 try:
     from app.search.product_visibility import effective_product_stock, public_product_filters
 except ImportError:
-    from product_visibility import effective_product_stock, public_product_filters
+    from app.search.product_visibility import effective_product_stock, public_product_filters
 
 logger = logging.getLogger("markethub.personalized_homepage")
 

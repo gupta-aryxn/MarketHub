@@ -32,13 +32,13 @@ from app.services.embedding_service import (
     purge_product_embedding,
 )
 from app.services.similarity_service import get_similar_products
-from embeddings import (
+from app.search.embeddings import (
     cosine_similarity,
     OllamaEmbeddingProvider,
     get_embedding_provider,
     reset_embedding_provider,
 )
-from main import app
+from app.main import app
 
 
 # ---------------------------------------------------------------------------
@@ -473,7 +473,7 @@ def test_missing_source_embedding_never_calls_ollama(client: TestClient, db: Ses
     db.add(p_unindexed)
     db.commit()
 
-    with patch("embeddings.OllamaEmbeddingProvider._call_embed_api") as mock_ollama:
+    with patch("app.search.embeddings.OllamaEmbeddingProvider._call_embed_api") as mock_ollama:
         # Direct service call
         res_service = get_similar_products(db, product_id=p_unindexed.id, limit=3)
         assert res_service["is_semantic"] is False

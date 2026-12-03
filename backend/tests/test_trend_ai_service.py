@@ -42,7 +42,7 @@ from app.services.trend_intelligence_service import (
     AggregatedMatchedProduct,
     TrendContext,
 )
-from embeddings import BaseEmbeddingProvider, EmbeddingProviderError
+from app.search.embeddings import BaseEmbeddingProvider, EmbeddingProviderError
 
 
 @pytest.fixture

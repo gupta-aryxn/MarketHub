@@ -236,7 +236,7 @@ def main() -> None:
     from sqlalchemy.orm.attributes import flag_modified
     from app.db.session import SessionLocal
     from app.models import Category, Product
-    import search_sync
+    from app.search import search_sync
 
     db = SessionLocal()
     try:

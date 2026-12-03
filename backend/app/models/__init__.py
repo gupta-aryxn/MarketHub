@@ -19,6 +19,7 @@ from app.models.product import (
     InventoryAdjustment,
     ProductEmbedding,
     SearchSyncOutbox,
+    ProductEnrichmentDraft,
 )
 from app.models.order import (
     Order,

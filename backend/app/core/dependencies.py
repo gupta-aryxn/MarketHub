@@ -57,7 +57,8 @@ def get_client_ip(request: Request) -> str:
     except ValueError:
         return peer
 
-    trusted_cidrs = getattr(sys.modules.get("main"), "TRUSTED_PROXY_CIDRS", TRUSTED_PROXY_CIDRS)
+    main_mod = sys.modules.get("app.main") or sys.modules.get("main")
+    trusted_cidrs = getattr(main_mod, "TRUSTED_PROXY_CIDRS", TRUSTED_PROXY_CIDRS)
     if not any(peer_ip in network for network in trusted_cidrs):
         return str(peer_ip)
 

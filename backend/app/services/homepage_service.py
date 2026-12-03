@@ -20,7 +20,7 @@ from app.schemas.product import PublicProductItem, CategoryResponse
 try:
     from app.search.product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
 except ImportError:
-    from product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
+    from app.search.product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
 
 AUTOMATIC_HOMEPAGE_SECTIONS_SPEC = [
     {

@@ -46,7 +46,7 @@ from app.models.product import Category, Product, ProductReview, ProductVariant
 from app.models.user import SellerApplication, User
 
 try:
-    from product_visibility import effective_product_stock, public_product_filters
+    from app.search.product_visibility import effective_product_stock, public_product_filters
 except ImportError:
     from app.search.product_visibility import effective_product_stock, public_product_filters
 

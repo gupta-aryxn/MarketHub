@@ -20,7 +20,7 @@ from app.models.demand_telemetry import ProductDemandEvent, SearchDemandEvent
 from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
 from app.models.product import Category, Product
 from app.services.ranking_service import get_verified_sales_query
-from product_visibility import public_product_filters
+from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger(__name__)
 

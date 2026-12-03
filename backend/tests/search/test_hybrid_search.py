@@ -27,10 +27,10 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from meilisearch.errors import MeilisearchCommunicationError
-from query_understanding import analyze_query, QueryAnalysis
-from embeddings import cosine_similarity, BaseEmbeddingProvider
-from schemas import PublicProductItem, SearchProductsResponse
-from search_service import (
+from app.search.query_understanding import analyze_query, QueryAnalysis
+from app.search.embeddings import cosine_similarity, BaseEmbeddingProvider
+from app.schemas import PublicProductItem, SearchProductsResponse
+from app.search.search_service import (
     SemanticVectorRetriever,
     MeilisearchRetriever,
     PostgresqlRetriever,

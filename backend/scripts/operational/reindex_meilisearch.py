@@ -29,10 +29,10 @@ if _CURRENT_DIR not in sys.path:
 
 from sqlalchemy.orm import Session
 
-from database import SessionLocal
-from models import Product
-from product_document import build_product_documents, get_eligible_products_query
-from meilisearch_client import (
+from app.db.session import SessionLocal
+from app.models import Product
+from app.search.product_document import build_product_documents, get_eligible_products_query
+from app.search.meilisearch_client import (
     get_meilisearch_client,
     get_products_index,
     ensure_products_index_initialized,
