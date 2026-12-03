@@ -1,0 +1,20 @@
+project-includes = [
+  "backend/app",
+  "backend/cli",
+  "backend/tests",
+  "backend/scripts",
+]
+project-excludes = [
+  "**/node_modules",
+  "**/__pycache__",
+  "**/.venv",
+  "infrastructure/**",
+  "frontend/**",
+]
+search-path = ["backend"]
+
+[errors]
+read-only = false
+bad-function-definition = false
+attribute-assign-on-never = false
+unnecessary-type-conversion = false

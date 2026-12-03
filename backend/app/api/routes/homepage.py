@@ -52,7 +52,7 @@ def get_homepage_ranking_cache(
     from app.services.ranking_service import get_cached_ranking_products
     from app.services.offer_service import get_effective_pricing
     try:
-        from product_visibility import effective_product_stock
+        from app.search.product_visibility import effective_product_stock
     except ImportError:
         from app.services.product_service import effective_product_stock
     sec = section_key.lower().strip()

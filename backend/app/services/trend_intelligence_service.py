@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.product import Category, Product, ProductVariant
 try:
-    from product_visibility import public_product_filters, effective_product_stock
+    from app.search.product_visibility import public_product_filters, effective_product_stock
 except ImportError:
     from app.search.product_visibility import public_product_filters, effective_product_stock
 

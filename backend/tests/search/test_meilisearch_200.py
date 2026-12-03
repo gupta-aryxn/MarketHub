@@ -36,7 +36,7 @@ from meilisearch.errors import (
     MeilisearchTimeoutError,
 )
 
-from meilisearch_client import (
+from app.search.meilisearch_client import (
     get_meilisearch_client,
     reset_meilisearch_client,
     check_meilisearch_health,
@@ -53,10 +53,10 @@ from meilisearch_client import (
     TYPO_TOLERANCE_SETTINGS,
     PRODUCT_SYNONYMS,
 )
-from database import SessionLocal
-from query_understanding import analyze_query
-from embeddings import cosine_similarity, get_embedding_provider
-from search_service import (
+from app.db.session import SessionLocal
+from app.search.query_understanding import analyze_query
+from app.search.embeddings import cosine_similarity, get_embedding_provider
+from app.search.search_service import (
     validate_search_parameters,
     build_meilisearch_filter,
     build_meilisearch_sort,

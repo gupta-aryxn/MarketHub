@@ -23,7 +23,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from meilisearch.errors import MeilisearchApiError
-from meilisearch_client import (
+from app.search.meilisearch_client import (
     get_meilisearch_client,
     reset_meilisearch_client,
     check_meilisearch_health,

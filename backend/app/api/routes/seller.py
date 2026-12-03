@@ -69,7 +69,7 @@ from app.db.session import get_db
 from app.core.search import build_search_clause
 from app.models import *
 from app.schemas import *
-from notifications import (
+from app.integrations.notifications import (
     send_seller_notification,
     send_seller_application_submitted_notification,
     send_support_reply_notification,
@@ -79,8 +79,8 @@ from notifications import (
     send_return_status_update_notification,
     send_return_inspection_notification,
 )
-import search_sync
-import search_service
+from app.search import search_sync
+from app.search import search_service
 
 logger = logging.getLogger(__name__)
 

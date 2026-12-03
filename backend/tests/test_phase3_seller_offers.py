@@ -1007,7 +1007,7 @@ def test_seller_offers_empty_state_and_product_dropdown_contract(db_session):
     5. Creating an offer with valid payload succeeds.
     """
     from fastapi.testclient import TestClient
-    from main import app
+    from app.main import app
     from app.core.dependencies import get_current_approved_seller
     from app.db.session import get_db
 

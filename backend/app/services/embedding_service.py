@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import or_
 
 from app.models.product import Product, ProductEmbedding, ProductVariant, Category
-from embeddings import (
+from app.search.embeddings import (
     get_embedding_provider,
     cosine_similarity,
     EmbeddingProviderError,

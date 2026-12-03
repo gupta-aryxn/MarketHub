@@ -62,11 +62,11 @@ from app.services.homepage_service import (
 from app.db.session import get_db
 from app.models import *
 from app.schemas import *
-from notifications import send_seller_notification, send_support_reply_notification
-from product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
+from app.integrations.notifications import send_seller_notification, send_support_reply_notification
+from app.search.product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
 from app.services.offer_service import get_active_offer_for_item, compute_offer_price_for_base
-import search_sync
-import search_service
+from app.search import search_sync
+from app.search import search_service
 
 logger = logging.getLogger(__name__)
 

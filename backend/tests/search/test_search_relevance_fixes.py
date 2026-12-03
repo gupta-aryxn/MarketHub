@@ -10,9 +10,9 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from query_understanding import analyze_query
-from schemas import PublicProductItem, SearchProductsResponse
-from search_service import (
+from app.search.query_understanding import analyze_query
+from app.schemas import PublicProductItem, SearchProductsResponse
+from app.search.search_service import (
     HybridSearchCoordinator,
     MeilisearchRetriever,
     PostgresqlRetriever,
@@ -146,7 +146,7 @@ class TestHybridSearchModesAndFallback(unittest.TestCase):
             },
         ]
         from unittest.mock import patch
-        with patch("search_service.get_products_index", return_value=mock_index):
+        with patch("app.search.search_service.get_products_index", return_value=mock_index):
             ret = MeilisearchRetriever()
             resp = ret.search(MagicMock(), analyze_query("jacket for travel"), limit=10)
         self.assertEqual(resp.total, 1)

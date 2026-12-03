@@ -34,7 +34,7 @@ from app.schemas.auth import (
     AccountDeleteRequest,
     MessageResponse,
 )
-from notifications import send_verification_code_notification
+from app.integrations.notifications import send_verification_code_notification
 
 logger = logging.getLogger(__name__)
 

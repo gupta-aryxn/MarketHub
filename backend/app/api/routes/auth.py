@@ -32,7 +32,7 @@ from app.services.google_auth_service import (
     GoogleAuthVerificationError,
     verify_google_id_token,
 )
-from notifications import (
+from app.integrations.notifications import (
     send_password_reset_notification,
     send_seller_notification,
     send_support_reply_notification,

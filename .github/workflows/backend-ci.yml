@@ -1,0 +1,50 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "backend/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install ruff
+
+      - name: Lint with Ruff
+        run: ruff check app tests
+
+      - name: Verify app import & test collection
+        run: |
+          python -c "from app.main import app; print('Loaded', len(app.routes), 'routes')"
+          pytest --collect-only -q
+
+      - name: Run unit tests
+        env:
+          TESTING: "true"
+          DATABASE_URL: "sqlite:///./test_ci.db"
+          JWT_SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
+          SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
+        run: pytest tests/test_google_auth.py tests/test_email_infrastructure.py tests/test_trend_intelligence.py -q --tb=short

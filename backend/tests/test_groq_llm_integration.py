@@ -43,7 +43,7 @@ from app.services.trend_ai_service import (
     AITrendClassifier,
     trend_ai_service,
 )
-from embeddings import get_embedding_provider, OllamaEmbeddingProvider
+from app.search.embeddings import get_embedding_provider, OllamaEmbeddingProvider
 
 
 # Sample valid JSON payload returned by LLMs

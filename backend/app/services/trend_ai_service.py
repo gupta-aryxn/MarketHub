@@ -38,7 +38,7 @@ from app.services.trend_intelligence_service import (
     TrendTheme,
     trend_intelligence_service,
 )
-from embeddings import (
+from app.search.embeddings import (
     BaseEmbeddingProvider,
     EmbeddingProviderError,
     OllamaEmbeddingProvider,
@@ -46,7 +46,7 @@ from embeddings import (
     get_embedding_provider,
 )
 try:
-    from product_visibility import effective_product_stock, public_product_filters
+    from app.search.product_visibility import effective_product_stock, public_product_filters
 except ImportError:
     from app.search.product_visibility import effective_product_stock, public_product_filters
 

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.models.demand_telemetry import ProductDemandEvent, SearchDemandEvent
 from app.models.product import Product
-from product_visibility import public_product_filters
+from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger(__name__)
 

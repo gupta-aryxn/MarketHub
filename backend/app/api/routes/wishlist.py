@@ -62,9 +62,9 @@ from app.services.homepage_service import (
 from app.db.session import get_db
 from app.models import *
 from app.schemas import *
-from notifications import send_seller_notification, send_support_reply_notification
-import search_sync
-import search_service
+from app.integrations.notifications import send_seller_notification, send_support_reply_notification
+from app.search import search_sync
+from app.search import search_service
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ def get_user_wishlist(
     """Retrieve saved wishlist items for the authenticated user."""
     from app.services.offer_service import get_effective_pricing
     try:
-        from product_visibility import effective_product_stock
+        from app.search.product_visibility import effective_product_stock
     except ImportError:
         from app.services.product_service import effective_product_stock
 

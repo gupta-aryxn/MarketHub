@@ -5,8 +5,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from database import SessionLocal
-from models import Category
+from app.db.session import SessionLocal
+from app.models import Category
 
 BASE_DIR = Path(__file__).resolve().parent
 

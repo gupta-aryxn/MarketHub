@@ -29,9 +29,9 @@ if _CURRENT_DIR not in sys.path:
     sys.path.insert(0, _CURRENT_DIR)
 
 from sqlalchemy.orm import Session
-from database import SessionLocal
-from product_document import build_product_documents
-from meilisearch_client import (
+from app.db.session import SessionLocal
+from app.search.product_document import build_product_documents
+from app.search.meilisearch_client import (
     get_meilisearch_client,
     get_products_index,
     EXPECTED_PRIMARY_KEY,
@@ -140,7 +140,7 @@ def reconcile_index(
         total_embeddings = 0
 
         try:
-            from models import ProductEmbedding
+            from app.models import ProductEmbedding
             embedding_rows = session.query(ProductEmbedding.product_id).all()
             embedded_ids = {row[0] for row in embedding_rows}
             total_embeddings = len(embedded_ids)
@@ -208,7 +208,7 @@ def reconcile_index(
             # D. Purge orphaned embeddings
             if orphaned_embeddings and embeddings_status != "TABLE_NOT_MIGRATED":
                 try:
-                    from models import ProductEmbedding
+                    from app.models import ProductEmbedding
                     deleted_embs = (
                         session.query(ProductEmbedding)
                         .filter(ProductEmbedding.product_id.in_(orphaned_embeddings))
@@ -224,10 +224,10 @@ def reconcile_index(
             # E. Generate missing embeddings if provider is configured
             if missing_embeddings and embeddings_status != "TABLE_NOT_MIGRATED":
                 try:
-                    from embeddings import get_embedding_provider
+                    from app.search.embeddings import get_embedding_provider
                     provider = get_embedding_provider()
                     if provider.is_configured():
-                        from generate_embeddings import generate_all_embeddings
+                        from cli.generate_embeddings import generate_all_embeddings
                         emb_rep = generate_all_embeddings(db=session, force=False)
                         repairs_executed["generated_missing_embeddings"] = emb_rep.get("newly_generated", 0)
                         logger.info("Generated missing embeddings for %d products.", emb_rep.get("newly_generated", 0))

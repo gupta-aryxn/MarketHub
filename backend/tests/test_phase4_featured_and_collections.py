@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
 from app.db.session import Base, get_db
-from main import app
+from app.main import app
 from app.core.security import create_access_token, hash_password
 from app.models.user import User, SellerApplication
 from app.models.product import Product, Category, ProductVariant, ProductReview

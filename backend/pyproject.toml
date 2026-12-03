@@ -1,0 +1,27 @@
+[project]
+name = "markethub-backend"
+version = "0.1.0"
+description = "MarketHub FastAPI Backend"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore:Using `httpx` with `starlette\\.testclient` is deprecated:UserWarning",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+exclude = ["alembic/versions", "pgdata", "backups", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+exclude = ["alembic/versions", "tests", "scripts"]

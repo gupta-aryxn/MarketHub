@@ -26,16 +26,16 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from ai_search_service import (
+from app.search.ai_search_service import (
     AIQueryIntent,
     clear_ai_search_caches,
     evaluate_candidates_with_ai,
     understand_query_with_ai,
 )
 from app.services.llm_provider import LLMTransientError
-from query_understanding import analyze_query
-from schemas import PublicProductItem, SearchProductsResponse
-from search_service import (
+from app.search.query_understanding import analyze_query
+from app.schemas import PublicProductItem, SearchProductsResponse
+from app.search.search_service import (
     HybridSearchCoordinator,
     validate_and_rank_search_items,
 )
@@ -62,7 +62,7 @@ class TestAIQueryUnderstandingAndFallback(unittest.TestCase):
         clear_ai_search_caches()
 
     def test_suggest_mode_never_calls_llm_on_cache_miss(self) -> None:
-        with patch("ai_search_service.get_llm_manager") as mock_mgr:
+        with patch("app.search.ai_search_service.get_llm_manager") as mock_mgr:
             res = understand_query_with_ai("saree", allow_llm=False)
             self.assertIsNone(res)
             mock_mgr.assert_not_called()
@@ -83,7 +83,7 @@ class TestAIQueryUnderstandingAndFallback(unittest.TestCase):
             fake_json, "groq", "openai/gpt-oss-120b", False
         )
 
-        with patch("ai_search_service.get_llm_manager", return_value=mock_mgr):
+        with patch("app.search.ai_search_service.get_llm_manager", return_value=mock_mgr):
             first = understand_query_with_ai("saree", allow_llm=True)
             second = understand_query_with_ai("saree", allow_llm=True)
             # Even suggest=False/True reuses cached AI intent
@@ -119,7 +119,7 @@ class TestAIQueryUnderstandingAndFallback(unittest.TestCase):
         with (
             patch.object(groq, "complete_json", side_effect=LLMTransientError("Groq 429")),
             patch.object(ollama, "complete_json", return_value=ollama_payload),
-            patch("ai_search_service.get_llm_manager", return_value=mgr),
+            patch("app.search.ai_search_service.get_llm_manager", return_value=mgr),
         ):
             intent = understand_query_with_ai("chashma", allow_llm=True)
 
@@ -147,7 +147,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.99,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=saree_intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=saree_intent):
             analysis = analyze_query("saree", use_ai=True, allow_llm=True)
 
         candidates = [
@@ -169,7 +169,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.99,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=hoodie_intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=hoodie_intent):
             analysis = analyze_query("hoodie", use_ai=True, allow_llm=True)
 
         candidates = [
@@ -191,7 +191,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.80,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=ambiguous_intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=ambiguous_intent):
             analysis = analyze_query("portable wireless audio", use_ai=True, allow_llm=True)
 
         candidates = [
@@ -211,7 +211,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             False,
         )
         judge_meta: dict = {}
-        with patch("ai_search_service.get_llm_manager", return_value=mock_mgr):
+        with patch("app.search.ai_search_service.get_llm_manager", return_value=mock_mgr):
             validated = validate_and_rank_search_items(
                 candidates, analysis, has_keyword=True, allow_llm=True, judge_meta=judge_meta
             )
@@ -254,7 +254,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.99,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=saree_intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=saree_intent):
             analysis = analyze_query("saree", use_ai=True, allow_llm=True)
 
         coord = HybridSearchCoordinator(kw, sem, pg)
@@ -275,7 +275,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.95,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=intent):
             analysis = analyze_query("wooden center table", use_ai=True, allow_llm=True)
 
         c_low = _item(101, "Walnut Coffee Table A", cat_id=3, cat_name="Home & Living")
@@ -293,7 +293,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             "openai/gpt-oss-120b",
             False,
         )
-        with patch("ai_search_service.get_llm_manager", return_value=mock_mgr):
+        with patch("app.search.ai_search_service.get_llm_manager", return_value=mock_mgr):
             res = validate_and_rank_search_items(
                 [c_low, c_pass],
                 analysis,
@@ -314,7 +314,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.95,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=intent):
             analysis = analyze_query("wooden center table", use_ai=True, allow_llm=True)
 
         c_below = _item(201, "Oak Coffee Table LowSim", cat_id=3, cat_name="Home & Living")
@@ -327,7 +327,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             "openai/gpt-oss-120b",
             False,
         )
-        with patch("ai_search_service.get_llm_manager", return_value=mock_mgr):
+        with patch("app.search.ai_search_service.get_llm_manager", return_value=mock_mgr):
             res = validate_and_rank_search_items(
                 [c_below, c_at],
                 analysis,
@@ -352,7 +352,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             confidence=0.98,
             provider="groq",
         )
-        with patch("ai_search_service.understand_query_with_ai", return_value=intent):
+        with patch("app.search.ai_search_service.understand_query_with_ai", return_value=intent):
             analysis = analyze_query("coffee maker", use_ai=True, allow_llm=True)
 
         cand = _item(301, "Pour-Over Coffee Dripper", cat_id=1198, cat_name="Kitchen & Dining")
@@ -365,7 +365,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
             "openai/gpt-oss-120b",
             False,
         )
-        with patch("ai_search_service.get_llm_manager", return_value=mock_mgr):
+        with patch("app.search.ai_search_service.get_llm_manager", return_value=mock_mgr):
             res_malformed = validate_and_rank_search_items(
                 [cand], analysis, semantic_sims={301: 0.65}, has_keyword=False, allow_llm=True
             )
@@ -374,7 +374,7 @@ class TestAdversarialRelevanceValidation(unittest.TestCase):
         # Timeout / provider error -> returns None safely, no crash, 0 results
         clear_ai_search_caches()
         mock_mgr.complete_json_with_fallback.side_effect = LLMTransientError("Read timed out")
-        with patch("ai_search_service.get_llm_manager", return_value=mock_mgr):
+        with patch("app.search.ai_search_service.get_llm_manager", return_value=mock_mgr):
             res_timeout = validate_and_rank_search_items(
                 [cand], analysis, semantic_sims={301: 0.65}, has_keyword=False, allow_llm=True
             )

@@ -22,7 +22,7 @@ _BACKEND_DIR = os.path.abspath(os.path.join(_CURRENT_DIR, "..", ".."))
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from meilisearch_client import (
+from app.search.meilisearch_client import (
     get_meilisearch_client,
     EXPECTED_PRIMARY_KEY,
 )
