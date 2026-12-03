@@ -327,7 +327,6 @@ def test_seller_orders_server_pagination_and_sorting(phase1_env):
     env = phase1_env
     db = env["db"]
     s1 = env["seller1"]
-    buyer = env["buyer"]
     cat = env["category"]
 
     prod = models.Product(
@@ -426,7 +425,6 @@ def test_seller_orders_search_capabilities(phase1_env):
     env = phase1_env
     db = env["db"]
     s1 = env["seller1"]
-    buyer = env["buyer"]
     cat = env["category"]
 
     prod_audio = models.Product(

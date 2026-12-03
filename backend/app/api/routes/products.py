@@ -55,12 +55,6 @@ from app.search.product_visibility import effective_product_stock, public_produc
 from app.services.homepage_service import (
     serialize_public_product_model,
 )
-from app.schemas.base import (
-    AICompareResponse,
-    ProductAskAIRequest,
-    ProductAskAIResponse,
-    SimilarProductsResponse,
-)
 from app.services.offer_service import compute_offer_price_for_base, get_active_offer_for_item
 
 logger = logging.getLogger(__name__)
