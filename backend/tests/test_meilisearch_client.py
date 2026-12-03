@@ -14,6 +14,7 @@ Verifies:
 
 import os
 import sys
+
 import pytest
 
 # Ensure backend directory is in sys.path
@@ -21,7 +22,7 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.search import meilisearch_client
+from app.search import meilisearch_client  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)

@@ -23,15 +23,16 @@ import io
 import os
 import sys
 import uuid
+
 import requests
 
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication, Category, Product, InventoryAdjustment
-from app.core.auth import hash_password, create_access_token
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.models import Category, InventoryAdjustment, Product, SellerApplication, User  # noqa: E402
 
 BASE_URL = "http://127.0.0.1:8000"
 
@@ -455,8 +456,8 @@ def run_all_tests():
         passed_12 = (
             res_traversal.status_code == 200
             and not res_traversal.json().get("filename", "").startswith("..")
-            and not "/" in res_traversal.json().get("filename", "")
-            and not "\\" in res_traversal.json().get("filename", "")
+            and "/" not in res_traversal.json().get("filename", "")
+            and "\\" not in res_traversal.json().get("filename", "")
         )
         if res_traversal.status_code == 200:
             uploaded_files_to_cleanup.append(res_traversal.json().get("filename"))

@@ -1,28 +1,28 @@
 """Dedicated regression tests for cross-feature fixes (search, cart, deals, reviews, cache)."""
 
+import time
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import time
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.security import create_access_token, hash_password
 from app.db.session import Base, get_db
+from app.main import app
 from app.models.cart import Cart, CartItem
 from app.models.product import Category, Product, ProductReview, ProductVariant, SearchSyncOutbox
 from app.models.seller_offer import SellerOffer
 from app.models.user import SellerApplication, User
+from app.search import search_sync
+from app.search.product_document import build_product_document, build_product_documents
+from app.search.search_service import normalize_meilisearch_hit
 from app.services.cart_service import build_cart_response
 from app.services.homepage_service import _METADATA_CACHE, invalidate_homepage_metadata_cache
 from app.services.offer_service import apply_active_offers_to_public_items
-from app.main import app
-from app.search.product_document import build_product_document, build_product_documents
-from app.search.search_service import normalize_meilisearch_hit
-from app.search import search_sync
 
 
 @pytest.fixture()

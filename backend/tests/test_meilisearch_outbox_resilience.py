@@ -9,28 +9,24 @@ Covers:
 6. Successful synchronization when Meilisearch connectivity recovers.
 """
 
-import time
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
+
 import pytest
+from meilisearch.errors import MeilisearchCommunicationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from meilisearch.errors import MeilisearchCommunicationError, MeilisearchApiError
 
 from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
+from app.models.product import Category, Product, SearchSyncOutbox
+from app.models.user import SellerApplication, User
 from app.search.search_sync import (
     enqueue_product_sync,
-    enqueue_product_removal,
-    enqueue_seller_sync,
-    enqueue_reconciliation,
-    get_persistent_outbox_status,
 )
-from app.workers.search_sync_worker import SearchSyncWorker, sanitize_error
+from app.workers.search_sync_worker import SearchSyncWorker
 
 
 @pytest.fixture(scope="module")
@@ -252,7 +248,7 @@ def test_idempotent_rebuilding_of_latest_db_state(db, sample_merchant_and_produc
     with patch("app.workers.search_sync_worker.get_products_index", return_value=mock_index), \
          patch("app.workers.search_sync_worker.get_meilisearch_client", return_value=mock_client):
 
-        claimed = worker.claim_jobs(db)
+        worker.claim_jobs(db)
         success = worker.process_job(db, job.id)
         assert success is True
         assert len(indexed_documents) == 1

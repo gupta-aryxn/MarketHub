@@ -19,39 +19,38 @@ Covers:
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 import json
 import uuid
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Optional
 from unittest.mock import MagicMock, patch
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base
-from app.models.demand_telemetry import ProductDemandEvent, SearchDemandEvent
-from app.models.product import Category, Product, ProductVariant
-from app.models.order import Order, OrderItem
-from app.models.user import SellerApplication, User
-from app.models.trending import TrendingNowCache
+from app.models.demand_telemetry import ProductDemandEvent
 from app.models.homepage import HomepageRankingsCache
-from app.services.demand_telemetry_service import demand_telemetry_service
+from app.models.order import Order, OrderItem
+from app.models.product import Category, Product
+from app.models.trending import TrendingNowCache
+from app.models.user import SellerApplication, User
 from app.services.demand_aggregation_service import (
-    demand_aggregation_service,
     ProductDemandMetrics,
+    demand_aggregation_service,
 )
+from app.services.demand_telemetry_service import demand_telemetry_service
 from app.services.external_trend_service import (
     external_trend_service,
-    OFFLINE_MARKET_TREND_BASELINE,
 )
+from app.services.homepage_service import get_automatic_homepage_sections
+from app.services.trending_engine_service import trending_engine_service
 from app.services.trending_scorer import (
     trending_scorer,
-    ScoredTrendingProduct,
-    MIN_SAMPLE_CONFIDENCE_K,
 )
-from app.services.trending_engine_service import trending_engine_service
-from app.services.homepage_service import get_automatic_homepage_sections
 
 
 @pytest.fixture

@@ -3,23 +3,22 @@ Validates support query submission, database persistence, schema validation,
 admin query listing, filtering, search, and status updates via live HTTP API.
 """
 
-import sys
 import os
-import json
-import urllib.request
-import urllib.error
+import sys
 
 # Add backend directory to sys.path
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from unittest.mock import patch
-from app.db.session import SessionLocal
-from app.models import User, SupportQuery, SupportQueryReply
-from app.core.auth import hash_password, create_access_token
-from app.main import app
+from unittest.mock import patch  # noqa: E402
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import SupportQuery, SupportQueryReply, User  # noqa: E402
 
 _test_client = TestClient(app)
 
@@ -315,7 +314,7 @@ def run_tests():
     assert db_reply1.email_sent is False
     assert db_reply1.delivery_error is not None
     assert "Outbound email delivery was skipped because SMTP is not configured" in db_reply1.delivery_error
-    print(f"[PASS] Reply #1 (Unconfigured SMTP): response and DB delivery_status=SAVED_TO_HISTORY, email_sent=False")
+    print("[PASS] Reply #1 (Unconfigured SMTP): response and DB delivery_status=SAVED_TO_HISTORY, email_sent=False")
 
     # 2. Admin sends reply when SMTP is configured and delivery succeeds (PENDING at response -> SENT in DB)
     reply2_payload = {
@@ -351,7 +350,7 @@ def run_tests():
     assert db_reply2.delivery_status == "SENT", f"Expected SENT in DB after background delivery, got {db_reply2.delivery_status}"
     assert db_reply2.email_sent is True
     assert db_reply2.delivery_error is None
-    print(f"[PASS] Reply #2 (Configured SMTP - Success): response=PENDING -> DB delivery_status=SENT, email_sent=True")
+    print("[PASS] Reply #2 (Configured SMTP - Success): response=PENDING -> DB delivery_status=SENT, email_sent=True")
 
     # 3. Admin sends reply when SMTP is configured and delivery fails (PENDING at response -> FAILED in DB)
     reply3_payload = {
@@ -375,7 +374,7 @@ def run_tests():
     assert db_reply3.delivery_status == "FAILED", f"Expected FAILED in DB after background failure, got {db_reply3.delivery_status}"
     assert db_reply3.email_sent is False
     assert "[Attempt 1] SMTP connection refused" in (db_reply3.delivery_error or "")
-    print(f"[PASS] Reply #3 (Configured SMTP - Failure): response=PENDING -> DB delivery_status=FAILED, error contains [Attempt 1]")
+    print("[PASS] Reply #3 (Configured SMTP - Failure): response=PENDING -> DB delivery_status=FAILED, error contains [Attempt 1]")
 
     # 4. Fetch query detail to verify conversation history
     status, detail_with_replies = http_request(f"/api/admin/support/queries/{query_id}", token=admin_token)

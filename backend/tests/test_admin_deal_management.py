@@ -16,6 +16,7 @@ Verifies:
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import MagicMock
+
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -23,37 +24,31 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
-from app.models.user import User, SellerApplication
-from app.models.seller import SellerNotification
-from app.models.seller_offer import SellerOffer
-from app.models.admin import AdminAuditLog
-from app.schemas.seller_offer import (
-    AdminOfferActionRequest,
-    AdminOfferReviewRequest,
-)
-from app.services.offer_service import (
-    evaluate_offer_status,
-    get_active_offer_for_item,
-    get_effective_pricing,
-    format_offer_response,
-    ensure_utc,
-)
-from app.core.dependencies import SellerContext
-from app.api.routes.seller import (
-    resume_seller_offer,
-    pause_seller_offer,
-    update_seller_offer,
-    submit_seller_offer_for_approval,
-    get_seller_offer_detail,
-)
 from app.api.routes.admin import (
+    end_admin_offer,
     get_admin_offer_detail,
     pause_admin_offer,
     resume_admin_offer,
-    end_admin_offer,
-    review_admin_offer,
+)
+from app.api.routes.seller import (
+    get_seller_offer_detail,
+    pause_seller_offer,
+    resume_seller_offer,
+    submit_seller_offer_for_approval,
+    update_seller_offer,
+)
+from app.core.dependencies import SellerContext
+from app.db.session import Base
+from app.models.admin import AdminAuditLog
+from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
+from app.models.seller import SellerNotification
+from app.models.seller_offer import SellerOffer
+from app.models.user import SellerApplication, User
+from app.schemas.seller_offer import (
+    AdminOfferActionRequest,
+)
+from app.services.offer_service import (
+    get_effective_pricing,
 )
 
 
@@ -225,7 +220,7 @@ def test_admin_pause_deal_lifecycle(db_session):
 
     # Admin pauses deal
     pause_payload = AdminOfferActionRequest(reason="Merchant inventory verification pending")
-    resp = pause_admin_offer(
+    pause_admin_offer(
         offer_id=offer.id,
         payload=pause_payload,
         request=req,
@@ -501,7 +496,7 @@ def test_admin_inspection_details_and_audit_history(db_session):
     # Check audit history
     assert detail["audit_logs"] is not None
     assert len(detail["audit_logs"]) >= 2
-    actions = [l["action"] for l in detail["audit_logs"]]
+    actions = [log_entry["action"] for log_entry in detail["audit_logs"]]
     assert "PAUSE_SELLER_DEAL" in actions
     assert "RESUME_SELLER_DEAL" in actions
     assert detail["audit_logs"][0]["admin_name"] == "Platform Admin"

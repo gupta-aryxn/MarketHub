@@ -1,84 +1,82 @@
 """MarketHub API Route Handler."""
 
-import os
-import sys
-import uuid
-import time
 import json
-import hmac
-import ipaddress
-import re
 import logging
-from typing import Optional, List, Dict, Any, Literal
+import os
+import re
+import sys
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta, date, time as dt_time
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Header, UploadFile, File, BackgroundTasks
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette.requests import Request
-from starlette.responses import Response, FileResponse
-from sqlalchemy.orm import Session, aliased, joinedload, selectinload
-from sqlalchemy import func, cast, Date, or_, desc, and_, case
-import jwt
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+from starlette.responses import FileResponse
 
-from app.core.config import *
-from app.core.security import *
-from app.core.dependencies import *
+from app.core.config import (
+    LEGACY_RETURN_UPLOAD_DIR,
+    MAX_IMAGE_UPLOAD_BYTES,
+    RETURN_UPLOAD_DIR,
+)
 from app.core.dependencies import (
-    _sellable_products_query,
+    _get_default_variant,
     _get_sellable_product,
     _has_product_variants,
-    _get_default_variant,
+    get_current_user,
+)
+from app.db.session import get_db
+from app.integrations.notifications import (
+    send_order_confirmation_notification,
+    send_return_requested_notification,
+    send_seller_order_cancellation_notification,
+    send_seller_order_notification,
+)
+from app.models import (
+    CartItem,
+    InventoryAdjustment,
+    Order,
+    OrderItem,
+    Product,
+    ProductVariant,
+    RefundRequest,
+    ReturnRequest,
+    SellerApplication,
+    User,
+    UserAddress,
+)
+from app.schemas import (
+    ImageUploadResponse,
+    OrderCancelRequest,
+    OrderCreateRequest,
+    OrderItemPublic,
+    OrderListResponse,
+    OrderResponse,
+    OrderSellerFulfillmentGroup,
+    ReturnRequestCreate,
+    ReturnVariantOption,
+)
+from app.search import search_sync
+from app.services.cart_service import (
+    get_or_create_cart,
+)
+from app.services.offer_service import get_effective_pricing
+from app.services.order_service import (
+    _restore_order_item_inventory,
 )
 from app.services.product_service import (
     _sync_parent_stock_from_variants,
     detect_image_type,
-    cleanup_orphaned_product_image,
-)
-from app.services.order_service import (
-    _restore_order_item_inventory,
-    _refresh_order_status,
-    format_order_response,
-)
-from app.services.cart_service import (
-    get_or_create_cart,
-    build_cart_response,
-)
-from app.services.wishlist_service import (
-    get_or_create_wishlist,
 )
 from app.services.seller_service import (
     ACTIVE_RETURN_STATUSES,
-    PICKUP_STATUS_TRANSITIONS,
     _record_return_event,
-    _return_payload,
     _serialize_return,
-    _change_replacement_stock,
     create_seller_notification,
     log_seller_activity,
 )
-from app.services.homepage_service import (
-    init_homepage_sections,
-    serialize_public_product_model,
-    serialize_category_model,
-    serialize_homepage_section,
-    check_has_unpublished_changes,
-)
-from app.services.offer_service import get_effective_pricing
-from app.db.session import get_db
-from app.models import *
-from app.schemas import *
-from app.integrations.notifications import (
-    send_seller_notification,
-    send_support_reply_notification,
-    send_order_confirmation_notification,
-    send_seller_order_notification,
-    send_order_cancellation_notification,
-    send_seller_order_cancellation_notification,
-    send_return_requested_notification,
-)
-from app.search import search_sync
-from app.search import search_service
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +157,6 @@ def format_order_response(order: Order, db: Session) -> OrderResponse:
 
     seller_groups: list[OrderSellerFulfillmentGroup] = []
     for s_id, s_items in seller_groups_map.items():
-        statuses = {item.fulfillment_status for item in s_items}
         active_s_items = [i for i in s_items if i.fulfillment_status != "CANCELLED"]
         if not active_s_items:
             group_status = "CANCELLED"
@@ -317,7 +314,7 @@ def create_customer_order(
         if vid:
             var = (
                 db.query(ProductVariant)
-                .filter(ProductVariant.id == vid, ProductVariant.product_id == prod.id, ProductVariant.is_active == True)
+                .filter(ProductVariant.id == vid, ProductVariant.product_id == prod.id, ProductVariant.is_active.is_(True))
                 .with_for_update()
                 .first()
             )
@@ -490,7 +487,6 @@ def create_customer_order(
         order_num_snap = str(new_order.order_number)
         address_snap = str(new_order.shipping_address)
         subtotal_snap = Decimal(str(new_order.subtotal or 0))
-        shipping_snap = Decimal(str(new_order.shipping_fee or 0))
         discount_snap = Decimal(str(new_order.discount_amount or 0))
         total_snap = Decimal(str(new_order.total_amount or 0))
         payment_snap = str(new_order.payment_method)

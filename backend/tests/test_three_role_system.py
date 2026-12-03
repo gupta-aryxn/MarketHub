@@ -22,17 +22,17 @@ Tests:
 import os
 import sys
 import uuid
-import pytest
+
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
-from app.main import app, limiter
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication
-from app.core.auth import hash_password, create_access_token
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app, limiter  # noqa: E402
+from app.models import SellerApplication, User  # noqa: E402
 
 client = TestClient(app)
 

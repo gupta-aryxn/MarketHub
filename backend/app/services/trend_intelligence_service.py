@@ -19,21 +19,17 @@ Guarantees:
 from __future__ import annotations
 
 import logging
-import math
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.product import Category, Product, ProductVariant
-try:
-    from app.search.product_visibility import public_product_filters, effective_product_stock
-except ImportError:
-    from app.search.product_visibility import public_product_filters, effective_product_stock
+from app.models.product import Category, Product
+from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger("markethub.trend_intelligence")
 

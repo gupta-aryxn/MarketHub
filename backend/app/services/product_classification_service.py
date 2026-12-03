@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any
 from enum import Enum
+from typing import Any
+
 from pydantic import BaseModel, Field
 
-from app.models.product import Product, ProductVariant, Category
+from app.models.product import Product
 
 logger = logging.getLogger("markethub.enrichment.classification")
 
@@ -150,7 +151,7 @@ def classify_product_for_enrichment(product: Product) -> ProductClassificationRe
             product_id=p_id,
             product_name=name,
             group=EnrichmentGroup.MANUAL_REVIEW,
-            reason=f"Product is inactive (is_active=False).",
+            reason="Product is inactive (is_active=False).",
             available_evidence=evidence,
             missing_information=missing_info,
             recommended_strategy="Quarantine: Require merchant reactivation before enrichment.",

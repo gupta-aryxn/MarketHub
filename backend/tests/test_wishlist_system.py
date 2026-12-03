@@ -11,10 +11,10 @@ Verifies:
 8. Multi-user isolation: User A's wishlist is completely isolated from User B's wishlist.
 """
 
-from decimal import Decimal
 import os
 import sys
 import uuid
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,10 +23,10 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import SessionLocal
-from app.main import app
-from app import models
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
 
 client = TestClient(app)
 

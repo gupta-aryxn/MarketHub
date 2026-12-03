@@ -1,22 +1,21 @@
 from __future__ import annotations
 
+import ipaddress
+import json
+import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
-import uuid
-import ipaddress
-import json
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine, func
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.requests import Request
 
+from app import main, models
 from app.db.session import Base
-from app import main
-from app import models
 from app.schemas import DirectBuyItem, OrderCreateRequest, ReturnRequestCreate
 from app.search.product_document import build_product_document
 

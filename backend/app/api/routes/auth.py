@@ -1,42 +1,58 @@
 """MarketHub API Route Handler."""
 
 import hashlib
-import hmac
-import ipaddress
-import json
 import logging
 import os
-import re
 import secrets
-import time
-import uuid
-from datetime import date, datetime, time as dt_time, timedelta, timezone
-from decimal import Decimal
-from typing import Any, Dict, List, Literal, Optional
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, Query, UploadFile, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import Date, and_, case, cast, desc, func, or_
-from sqlalchemy.orm import Session, aliased, joinedload, selectinload
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 from starlette.requests import Request
-from starlette.responses import FileResponse, Response
-import jwt
 
-from app.core.config import *
-from app.core.dependencies import *
-from app.core.security import *
+from app.core.config import (
+    RATE_LIMIT_LOGIN,
+    RATE_LIMIT_SIGNUP,
+)
+from app.core.dependencies import (
+    get_current_user,
+    rate_limit_auth,
+    record_admin_audit,
+    security,
+)
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    revoke_token,
+    verify_password,
+)
 from app.db.session import get_db
-from app.models import *
-from app.schemas import *
+from app.integrations.notifications import (
+    send_password_reset_notification,
+    send_welcome_notification,
+)
+from app.models import (
+    PasswordResetToken,
+    SellerApplication,
+    User,
+)
+from app.schemas import (
+    AuthResponse,
+    GoogleAuthRequest,
+    MessageResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetVerify,
+    UserCreate,
+    UserLogin,
+    UserResponse,
+)
 from app.services.google_auth_service import (
     GoogleAuthVerificationError,
     verify_google_id_token,
-)
-from app.integrations.notifications import (
-    send_password_reset_notification,
-    send_seller_notification,
-    send_support_reply_notification,
-    send_welcome_notification,
 )
 
 logger = logging.getLogger(__name__)
@@ -574,7 +590,7 @@ def request_password_reset(
         now = datetime.now(timezone.utc)
         db.query(PasswordResetToken).filter(
             PasswordResetToken.user_id == user.id,
-            PasswordResetToken.used_at == None,
+            PasswordResetToken.used_at.is_(None),
         ).update({"used_at": now})
 
         # Generate cryptographically secure token

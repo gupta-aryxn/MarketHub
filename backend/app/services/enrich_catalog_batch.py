@@ -13,13 +13,10 @@ from __future__ import annotations
 
 import argparse
 import logging
-import sys
-from datetime import datetime, timezone
 from collections import Counter
 
 from app.db.session import SessionLocal
-from app.models.product import Product, ProductEnrichmentDraft, Category
-from app.services.product_classification_service import ProductClassificationService, EnrichmentGroup
+from app.models.product import Product, ProductEnrichmentDraft
 from app.services.product_enrichment_orchestrator import ProductEnrichmentOrchestrator
 
 logging.basicConfig(

@@ -9,14 +9,15 @@ The storefront homepage is fully autonomous and database-driven:
 Manual curation and CMS controls have been completely removed.
 """
 
-from typing import Optional
 from datetime import datetime, timezone
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import get_current_admin, get_optional_current_user, record_admin_audit
 from app.db.session import get_db
 from app.models.user import User
-from app.core.dependencies import get_current_admin, get_optional_current_user, record_admin_audit
 from app.schemas.homepage import HomepageConfigResponse
 from app.services.homepage_service import get_automatic_homepage_sections
 
@@ -49,8 +50,8 @@ def get_homepage_ranking_cache(
     db: Session = Depends(get_db),
 ):
     """Inspect precomputed ranking cache for algorithm-driven sections."""
-    from app.services.ranking_service import get_cached_ranking_products
     from app.services.offer_service import get_effective_pricing
+    from app.services.ranking_service import get_cached_ranking_products
     try:
         from app.search.product_visibility import effective_product_stock
     except ImportError:

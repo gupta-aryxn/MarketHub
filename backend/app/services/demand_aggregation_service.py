@@ -8,19 +8,18 @@ search interactions, and verified transaction ledgers over rolling windows
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.demand_telemetry import ProductDemandEvent, SearchDemandEvent
-from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
-from app.models.product import Category, Product
-from app.services.ranking_service import get_verified_sales_query
+from app.models.order import OrderItem, RefundRequest, ReturnRequest
+from app.models.product import Product
 from app.search.product_visibility import public_product_filters
+from app.services.ranking_service import get_verified_sales_query
 
 logger = logging.getLogger(__name__)
 
@@ -329,7 +328,7 @@ class DemandAggregationService:
             db.query(
                 SearchDemandEvent.query,
                 func.count(SearchDemandEvent.id).label("search_count"),
-                func.coalesce(func.sum(case((SearchDemandEvent.is_zero_result == True, 1), else_=0)), 0).label("zero_count"),
+                func.coalesce(func.sum(case((SearchDemandEvent.is_zero_result.is_(True), 1), else_=0)), 0).label("zero_count"),
                 func.avg(SearchDemandEvent.result_count).label("avg_results"),
             )
             .filter(SearchDemandEvent.created_at >= filter_time)

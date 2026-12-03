@@ -1,17 +1,21 @@
 """Domain Pydantic schemas for product."""
 
 from app.schemas.base import (
+    AICompareProductItem,
+    AICompareResponse,
     CategoryResponse,
     InventoryAdjustmentCreate,
     InventoryAdjustmentResponse,
+    ProductAskAIRequest,
+    ProductAskAIResponse,
     ProductCreate,
     ProductDeliveryCheckRequest,
     ProductDeliveryCheckResponse,
     ProductResponse,
     ProductReviewCreate,
     ProductReviewItem,
-    ProductReviewUpdate,
     ProductReviewsSummaryResponse,
+    ProductReviewUpdate,
     ProductUpdate,
     ProductVariantCreate,
     ProductVariantItem,
@@ -21,10 +25,6 @@ from app.schemas.base import (
     ReviewHelpfulVoteResponse,
     SearchProductsResponse,
     SimilarProductsResponse,
-    AICompareProductItem,
-    AICompareResponse,
-    ProductAskAIRequest,
-    ProductAskAIResponse,
 )
 
 __all__ = [

@@ -12,14 +12,14 @@ Tests all 9 requirements:
 9. Different products returning different contextual answers.
 """
 
-from unittest.mock import MagicMock, patch
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
 import pytest
 from starlette.testclient import TestClient
 
-from app.main import app
 from app.db.session import get_db
-from app.services.pdp_ai_service import UNSPECIFIED_ANSWER
+from app.main import app
 
 client = TestClient(app)
 

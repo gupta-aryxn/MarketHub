@@ -18,12 +18,9 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Any
-from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -33,12 +30,12 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import SessionLocal
-from app.main import app
-from app.search import meilisearch_client
-from meilisearch.errors import MeilisearchApiError
-from app.models import (
+from meilisearch.errors import MeilisearchApiError  # noqa: E402
+
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import (  # noqa: E402
     Category,
     InventoryAdjustment,
     Product,
@@ -46,17 +43,14 @@ from app.models import (
     SellerApplication,
     User,
 )
-from app.search.product_document import build_product_document
-from app.search import search_sync
-from app.search.search_sync import (
+from app.search import meilisearch_client, search_sync  # noqa: E402
+from app.search.search_sync import (  # noqa: E402
     enqueue_outbox_job,
     enqueue_product_removal,
     enqueue_product_sync,
-    enqueue_reconciliation,
-    enqueue_seller_sync,
     get_persistent_outbox_status,
 )
-from app.workers.search_sync_worker import SearchSyncWorker, sanitize_error
+from app.workers.search_sync_worker import SearchSyncWorker, sanitize_error  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -331,7 +325,7 @@ def test_pending_jobs_survive_simulated_restart(outbox_test_context):
         db.close()
 
     # Simulate process restart by creating an entirely new worker and session
-    worker = SearchSyncWorker()
+    SearchSyncWorker()
     new_db = SessionLocal()
     try:
         recovered = new_db.query(SearchSyncOutbox).filter_by(job_id=job_uuid).first()

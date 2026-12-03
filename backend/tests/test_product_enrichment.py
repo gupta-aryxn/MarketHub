@@ -11,33 +11,31 @@ Tests:
 
 from __future__ import annotations
 
+from unittest.mock import MagicMock
+
 import pytest
-from unittest.mock import MagicMock, patch
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
 from app.db.session import Base
-from app.models.product import Product, ProductVariant, Category, ProductEnrichmentDraft
+from app.models.product import Category, Product, ProductEnrichmentDraft
 from app.models.user import User
 from app.services.product_classification_service import (
-    ProductClassificationService,
     EnrichmentGroup,
-)
-from app.services.product_research_service import (
-    ProductResearchService,
-)
-from app.services.product_enrichment_service import (
-    ProductEnrichmentService,
-    EnrichedProductPayload,
-    EnrichmentGenerationResult,
-)
-from app.services.product_enrichment_validator import (
-    ProductEnrichmentValidator,
-    ValidationOutcome,
+    ProductClassificationService,
 )
 from app.services.product_enrichment_orchestrator import (
     ProductEnrichmentOrchestrator,
+)
+from app.services.product_enrichment_service import (
+    EnrichedProductPayload,
+)
+from app.services.product_enrichment_validator import (
+    ProductEnrichmentValidator,
+)
+from app.services.product_research_service import (
+    ProductResearchService,
 )
 
 

@@ -17,8 +17,7 @@ import os
 import sys
 import unittest
 from decimal import Decimal
-from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 # Ensure backend directory is in python path
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -26,18 +25,17 @@ _BACKEND_DIR = os.path.abspath(os.path.join(_CURRENT_DIR, "..", ".."))
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from meilisearch.errors import MeilisearchCommunicationError
-from app.search.query_understanding import analyze_query, QueryAnalysis
-from app.search.embeddings import cosine_similarity, BaseEmbeddingProvider
-from app.schemas import PublicProductItem, SearchProductsResponse
-from app.search.search_service import (
-    SemanticVectorRetriever,
-    MeilisearchRetriever,
-    PostgresqlRetriever,
+from meilisearch.errors import MeilisearchCommunicationError  # noqa: E402
+
+from app.schemas import PublicProductItem, SearchProductsResponse  # noqa: E402
+from app.search.embeddings import BaseEmbeddingProvider, cosine_similarity  # noqa: E402
+from app.search.query_understanding import analyze_query  # noqa: E402
+from app.search.search_service import (  # noqa: E402
     HybridSearchCoordinator,
-    validate_search_parameters,
+    SemanticVectorRetriever,
     build_meilisearch_filter,
     build_meilisearch_sort,
+    validate_search_parameters,
 )
 
 

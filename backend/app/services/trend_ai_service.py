@@ -15,40 +15,32 @@ Provides:
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
 import re
-from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional, Union
 
-import requests
-from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, joinedload
 
-from app.models.product import Category, Product, ProductEmbedding, ProductVariant
-from app.services.trend_intelligence_service import (
-    DEFAULT_TREND_THEMES,
-    AggregatedMatchedProduct,
-    MatchedProduct,
-    TrendContext,
-    TrendTheme,
-    trend_intelligence_service,
-)
+from app.models.product import Category, Product, ProductEmbedding
 from app.search.embeddings import (
     BaseEmbeddingProvider,
     EmbeddingProviderError,
     OllamaEmbeddingProvider,
     cosine_similarity,
-    get_embedding_provider,
 )
-try:
-    from app.search.product_visibility import effective_product_stock, public_product_filters
-except ImportError:
-    from app.search.product_visibility import effective_product_stock, public_product_filters
+from app.search.product_visibility import public_product_filters
+from app.services.trend_intelligence_service import (
+    AggregatedMatchedProduct,
+    MatchedProduct,
+    TrendContext,
+    trend_intelligence_service,
+)
 
 logger = logging.getLogger("markethub.trend_ai")
 

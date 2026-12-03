@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import desc, func
@@ -28,11 +27,11 @@ from app.schemas.base import (
     AICompareResponse,
     ProductAskAIResponse,
 )
+from app.search.embeddings import cosine_similarity
+from app.search.product_visibility import public_product_filters
 from app.services.llm_provider import get_llm_manager
 from app.services.offer_service import get_effective_pricing
 from app.services.similarity_service import get_similar_products
-from app.search.embeddings import cosine_similarity
-from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger("markethub.pdp_ai")
 

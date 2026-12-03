@@ -1,33 +1,29 @@
 """Unit and integration tests for complete Seller Analytics date-range awareness and centralization."""
 
-import pytest
-from datetime import date, datetime, timedelta, timezone, time as dt_time
+from datetime import date, datetime, timedelta, timezone
+from datetime import time as dt_time
 from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+import pytest
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Product, Category
-from app.models.order import Order, OrderItem
 from app.api.routes.seller import (
-    resolve_analytics_period_bounds,
-    get_kolkata_today,
-    to_kolkata_date,
-    to_kolkata_datetime_str,
-    get_period_datetime_bounds,
-    get_seller_analytics,
-    get_product_profitability,
-    get_product_demand_insights,
-    get_shipping_performance_analytics,
-    get_seller_customer_insights,
     SellerContext,
+    get_kolkata_today,
+    get_product_demand_insights,
+    get_product_profitability,
+    get_seller_analytics,
+    get_seller_customer_insights,
+    get_shipping_performance_analytics,
+    resolve_analytics_period_bounds,
 )
-from zoneinfo import ZoneInfo
-import csv
-import io
-import asyncio
+from app.db.session import Base
+from app.models.order import Order, OrderItem
+from app.models.product import Category, Product
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")
@@ -193,7 +189,6 @@ def test_controlled_date_filtering_and_cross_tab_parity(db: Session):
     - Parity: Overview Gross Sales == Profitability Revenue == Customer Total Spend across all periods
     - Customers: Buyer with prior order is recognized as Returning customer on Today
     """
-    today = date.today()
     now_utc = datetime.now(timezone.utc)
 
     seller_user = User(
@@ -957,7 +952,6 @@ def test_multi_seller_isolation(db: Session):
     db.add_all([app_a, app_b])
     db.flush()
 
-    ctx_a = SellerContext(user=seller_a_user, application=app_a)
     ctx_b = SellerContext(user=seller_b_user, application=app_b)
 
     cat = Category(name="Isolation Category", slug=f"iso-cat-{seller_a_user.id}")

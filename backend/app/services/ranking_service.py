@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import defaultdict
 import math
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -32,7 +32,6 @@ from sqlalchemy import (
     Integer,
     and_,
     case,
-    desc,
     func,
     or_,
     select,
@@ -41,9 +40,9 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.homepage import HomepageRankingsCache
-from app.models.order import Order, OrderItem, ReturnRequest, RefundRequest
-from app.models.product import Category, Product, ProductReview, ProductVariant
-from app.models.user import SellerApplication, User
+from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
+from app.models.product import Product, ProductReview
+from app.models.user import User
 
 try:
     from app.search.product_visibility import effective_product_stock, public_product_filters
@@ -653,7 +652,7 @@ def calculate_featured_scores(
             func.avg(ProductReview.rating),
             func.count(ProductReview.id),
             func.coalesce(
-                func.sum(case((ProductReview.verified_purchase == True, 1), else_=0)),
+                func.sum(case((ProductReview.verified_purchase.is_(True), 1), else_=0)),
                 0,
             ),
         )
@@ -968,12 +967,12 @@ def refresh_homepage_rankings_cache(
 
     # 1. Resolve Active Trending Now Product IDs (Phase 3 TrendingNowCache priority, Phase 1 fallback)
     from app.models.trending import TrendingNowCache
-    latest_t_ver = db.query(func.max(TrendingNowCache.version)).filter(TrendingNowCache.is_active == True).scalar()
+    latest_t_ver = db.query(func.max(TrendingNowCache.version)).filter(TrendingNowCache.is_active.is_(True)).scalar()
     active_trending_rows: List[TrendingNowCache] = []
     if latest_t_ver:
         active_trending_rows = (
             db.query(TrendingNowCache)
-            .filter(TrendingNowCache.version == latest_t_ver, TrendingNowCache.is_active == True)
+            .filter(TrendingNowCache.version == latest_t_ver, TrendingNowCache.is_active.is_(True))
             .order_by(TrendingNowCache.rank.asc())
             .limit(30)
             .all()
@@ -1157,9 +1156,9 @@ def get_cached_ranking_products(
             except Exception:
                 pass
             from app.models.trending import TrendingNowCache
-            latest_t = db.query(func.max(TrendingNowCache.version)).filter(TrendingNowCache.is_active == True).scalar()
+            latest_t = db.query(func.max(TrendingNowCache.version)).filter(TrendingNowCache.is_active.is_(True)).scalar()
             if latest_t:
-                t_rows = db.query(TrendingNowCache.product_id).filter(TrendingNowCache.version == latest_t, TrendingNowCache.is_active == True).limit(10).all()
+                t_rows = db.query(TrendingNowCache.product_id).filter(TrendingNowCache.version == latest_t, TrendingNowCache.is_active.is_(True)).limit(10).all()
                 fallback_excluded.update(r[0] for r in t_rows)
             ranked_tuples = calculate_popular_scores(db, now=now, limit=limit, excluded_product_ids=fallback_excluded)
         else:

@@ -2,12 +2,13 @@
 
 from sqlalchemy import (
     Column,
-    Integer,
     DateTime,
     ForeignKey,
+    Integer,
     func,
 )
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

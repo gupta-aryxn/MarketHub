@@ -1,15 +1,17 @@
 """Security utilities for password hashing and JWT access tokens."""
 
-import uuid
 import hashlib
+import uuid
 import warnings
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
-from sqlalchemy.orm import Session
-from sqlalchemy import or_
+
 import jwt
 from pwdlib import PasswordHash
-from app.core.config import JWT_SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, JWT_SECRET_KEY
 
 warnings.filterwarnings("ignore", category=jwt.InsecureKeyLengthWarning)
 

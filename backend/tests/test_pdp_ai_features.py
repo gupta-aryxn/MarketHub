@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.services.pdp_ai_service import UNSPECIFIED_ANSWER
 
-
 client = TestClient(app)
 
 

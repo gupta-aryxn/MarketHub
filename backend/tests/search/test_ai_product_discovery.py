@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 import unittest
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
@@ -26,19 +25,18 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from app.search.ai_search_service import (
+from app.schemas import PublicProductItem, SearchProductsResponse  # noqa: E402
+from app.search.ai_search_service import (  # noqa: E402
     AIQueryIntent,
     clear_ai_search_caches,
-    evaluate_candidates_with_ai,
     understand_query_with_ai,
 )
-from app.services.llm_provider import LLMTransientError
-from app.search.query_understanding import analyze_query
-from app.schemas import PublicProductItem, SearchProductsResponse
-from app.search.search_service import (
+from app.search.query_understanding import analyze_query  # noqa: E402
+from app.search.search_service import (  # noqa: E402
     HybridSearchCoordinator,
     validate_and_rank_search_items,
 )
+from app.services.llm_provider import LLMTransientError  # noqa: E402
 
 
 def _item(pid: int, name: str, cat_id: int = 2, cat_name: str = "Fashion", desc: str = "") -> PublicProductItem:

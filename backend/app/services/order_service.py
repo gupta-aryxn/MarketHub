@@ -1,13 +1,15 @@
 """Order processing, inventory restoration, and fulfillment response formatting."""
 
 from decimal import Decimal
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-from app.models.order import Order, OrderItem, ReturnRequest
-from app.models.product import Product, ProductVariant, InventoryAdjustment
-from app.models.user import SellerApplication
-from app.schemas.order import OrderResponse, OrderItemPublic, OrderSellerFulfillmentGroup
+
 from app.core.dependencies import _has_product_variants
+from app.models.order import Order, OrderItem, ReturnRequest
+from app.models.product import InventoryAdjustment, Product, ProductVariant
+from app.models.user import SellerApplication
+from app.schemas.order import OrderItemPublic, OrderResponse, OrderSellerFulfillmentGroup
 from app.services.product_service import _sync_parent_stock_from_variants
 
 

@@ -17,10 +17,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import time
 import uuid
 from decimal import Decimal
-from typing import Any
 
 import pytest
 
@@ -29,13 +27,14 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app.core.auth import hash_password
-from app.search import meilisearch_client
-from meilisearch.errors import MeilisearchApiError
-from app.models import Category, InventoryAdjustment, Product, SellerApplication, User
-from app.search.product_document import build_product_document
-from cli.reconcile_meilisearch import reconcile_index
+from meilisearch.errors import MeilisearchApiError  # noqa: E402
+
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.models import Category, InventoryAdjustment, Product, SellerApplication, User  # noqa: E402
+from app.search import meilisearch_client  # noqa: E402
+from app.search.product_document import build_product_document  # noqa: E402
+from cli.reconcile_meilisearch import reconcile_index  # noqa: E402
 
 
 @pytest.fixture(scope="module")

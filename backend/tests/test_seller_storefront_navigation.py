@@ -5,10 +5,12 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app import models
-from app.main import get_public_product, get_public_store_profile
-from fastapi import HTTPException
+from fastapi import HTTPException  # noqa: E402
+
+from app import models  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import get_public_product, get_public_store_profile  # noqa: E402
+
 
 def test_seller_storefront_navigation():
     db = SessionLocal()

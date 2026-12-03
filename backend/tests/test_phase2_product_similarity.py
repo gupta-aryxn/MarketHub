@@ -11,35 +11,31 @@ Covers:
 """
 
 import math
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base, get_db
-from app.models.user import User, SellerApplication
-from app.models.product import Product, ProductEmbedding, Category, ProductVariant
+from app.main import app
+from app.models.product import Category, Product, ProductEmbedding, ProductVariant
+from app.models.user import SellerApplication, User
+from app.search.embeddings import (
+    OllamaEmbeddingProvider,
+    cosine_similarity,
+)
 from app.services.embedding_service import (
-    prepare_product_text,
-    compute_content_hash,
     clean_text_field,
+    compute_content_hash,
     extract_brand_from_product,
     format_specifications_summary,
     format_variants_summary,
-    generate_product_embedding,
-    purge_product_embedding,
+    prepare_product_text,
 )
 from app.services.similarity_service import get_similar_products
-from app.search.embeddings import (
-    cosine_similarity,
-    OllamaEmbeddingProvider,
-    get_embedding_provider,
-    reset_embedding_provider,
-)
-from app.main import app
-
 
 # ---------------------------------------------------------------------------
 # Fixtures (In-Memory SQLite for deterministic isolation)

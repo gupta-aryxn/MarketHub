@@ -15,31 +15,31 @@
    - Verified against Asia/Kolkata timezone boundaries.
 """
 
-import sys
 import os
-import pytest
-from datetime import datetime, timezone, timedelta, date
+import sys
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from zoneinfo import ZoneInfo
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductReview
-from app.models.order import Order, OrderItem
 from app.api.routes.seller import (
+    KOLKATA_TZ,
     SellerContext,
-    list_seller_orders,
+    get_kolkata_today,
     get_seller_analytics,
     get_seller_overview_stats,
     get_seller_reviews,
-    get_kolkata_today,
-    KOLKATA_TZ,
+    list_seller_orders,
 )
+from app.db.session import Base
+from app.models.order import Order, OrderItem
+from app.models.product import Category, Product, ProductReview
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

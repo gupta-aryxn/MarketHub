@@ -17,9 +17,9 @@ Design Guarantees:
 
 from __future__ import annotations
 
-from collections import defaultdict
 import logging
 import math
+from collections import defaultdict
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -29,8 +29,8 @@ from app.models.homepage import HomepageRankingsCache
 from app.models.order import Order, OrderItem
 from app.models.product import Product, ProductEmbedding
 from app.models.wishlist import Wishlist, WishlistItem
-from app.services.ranking_service import get_cached_ranking_products
 from app.search.embeddings import cosine_similarity
+from app.services.ranking_service import get_cached_ranking_products
 
 try:
     from app.search.product_visibility import effective_product_stock, public_product_filters

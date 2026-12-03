@@ -19,35 +19,36 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Optional
 from datetime import datetime, timezone
+from typing import Optional
+
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 from sqlalchemy import and_, not_
+from sqlalchemy.orm import Session
 
 from app.models.product import Product, ProductEnrichmentDraft
 from app.services.llm_provider import (
-    LLMProviderManager,
     LLMProviderError,
-    LLMTransientError,
+    LLMProviderManager,
     LLMResponseValidationError,
+    LLMTransientError,
 )
 from app.services.product_classification_service import (
-    ProductClassificationService,
-    ProductClassificationResult,
     EnrichmentGroup,
-)
-from app.services.product_research_service import (
-    ProductResearchService,
-    ResearchResult,
+    ProductClassificationResult,
+    ProductClassificationService,
 )
 from app.services.product_enrichment_service import (
-    ProductEnrichmentService,
     EnrichmentGenerationResult,
+    ProductEnrichmentService,
 )
 from app.services.product_enrichment_validator import (
     ProductEnrichmentValidator,
     ValidationOutcome,
+)
+from app.services.product_research_service import (
+    ProductResearchService,
+    ResearchResult,
 )
 
 logger = logging.getLogger("markethub.enrichment.orchestrator")

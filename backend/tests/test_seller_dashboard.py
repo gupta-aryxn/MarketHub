@@ -34,8 +34,9 @@ Tests:
    - Get profile, update shop name, verify reflection
 """
 
-import sys
 import os
+import sys
+
 import requests
 
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -71,8 +72,14 @@ def run_tests():
     # Cleanup any prior test run remnants
     from app.db.session import SessionLocal
     from app.models import (
-        RefundRequest, ReturnRequest, OrderItem, Order,
-        InventoryAdjustment, Product, SellerApplication, User
+        InventoryAdjustment,
+        Order,
+        OrderItem,
+        Product,
+        RefundRequest,
+        ReturnRequest,
+        SellerApplication,
+        User,
     )
     db = SessionLocal()
     try:
@@ -291,7 +298,7 @@ def run_tests():
     # Step 13: Order Management & Multi-Vendor Isolation
     # Inject multi-vendor order via database / backend session directly to test fulfillment
     from app.db.session import SessionLocal
-    from app.models import Order, OrderItem, User, SellerApplication
+    from app.models import Order, OrderItem, SellerApplication, User
     db = SessionLocal()
     try:
         buyer_user = db.query(User).filter(User.email == buyer_email).first()
@@ -375,7 +382,7 @@ def run_tests():
     # Step 14: Returns & Refunds
     db = SessionLocal()
     try:
-        from app.models import ReturnRequest, RefundRequest
+        from app.models import RefundRequest, ReturnRequest
         ret_req = ReturnRequest(
             order_item_id=order_item_a_id,
             seller_id=user_a_id,
@@ -460,8 +467,14 @@ def run_tests():
     db = SessionLocal()
     try:
         from app.models import (
-            RefundRequest, ReturnRequest, OrderItem, Order,
-            InventoryAdjustment, Product, SellerApplication, User
+            InventoryAdjustment,
+            Order,
+            OrderItem,
+            Product,
+            RefundRequest,
+            ReturnRequest,
+            SellerApplication,
+            User,
         )
         # Delete test refunds, returns, order items, orders, adjustments, products, applications, users
         test_user_emails = [buyer_email, pending_email, seller_a_email, seller_b_email]

@@ -14,10 +14,10 @@ Tests all integrated business workflows:
 
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta
-from unittest.mock import patch, MagicMock
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 # Ensure SQLite in-memory environment before any backend imports
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
@@ -29,49 +29,47 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-import pytest
-from fastapi import BackgroundTasks, HTTPException
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+import pytest  # noqa: E402
+from fastapi import BackgroundTasks, HTTPException  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from app.db.session import Base
-from app import models
-from app.core.auth import hash_password
-from app.main import (
-    signup,
-    create_customer_order,
-    cancel_buyer_order,
-    update_order_fulfillment,
-    submit_order_item_return,
-    review_return_request,
-    inspect_returned_item,
-    update_admin_refund_status,
-    review_seller_application,
-    create_admin_support_query_reply,
-    retry_seller_application_notification,
-    retry_support_query_reply_notification,
-    get_failed_notifications,
-    retry_order_notification,
-    retry_order_shipped_notification,
-    retry_return_notification,
-    retry_refund_notification,
+from app import models  # noqa: E402
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import Base  # noqa: E402
+from app.integrations import notifications  # noqa: E402
+from app.main import (  # noqa: E402
     MAX_NOTIFICATION_RETRIES,
-    SellerContext,
-    UserCreate,
-    OrderCreateRequest,
-    DirectBuyItem,
     OrderCancelRequest,
+    OrderCreateRequest,
     OrderItemFulfillmentUpdate,
+    RefundStatusUpdate,
+    ReturnInspectionUpdate,
     ReturnRequestCreate,
     ReturnStatusUpdate,
-    ReturnInspectionUpdate,
-    RefundStatusUpdate,
     SellerApplicationReview,
+    SellerContext,
     SupportQueryReplyCreate,
+    UserCreate,
+    cancel_buyer_order,
+    create_admin_support_query_reply,
+    create_customer_order,
+    get_failed_notifications,
+    inspect_returned_item,
+    retry_order_notification,
+    retry_order_shipped_notification,
+    retry_refund_notification,
+    retry_return_notification,
+    retry_seller_application_notification,
+    retry_support_query_reply_notification,
+    review_return_request,
+    review_seller_application,
+    signup,
+    submit_order_item_return,
+    update_admin_refund_status,
+    update_order_fulfillment,
 )
-from app.integrations import notifications
-
 
 # Shared SQLite in-memory engine
 _test_engine = create_engine(

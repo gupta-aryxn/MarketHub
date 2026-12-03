@@ -22,11 +22,11 @@ _BACKEND_DIR = os.path.abspath(os.path.join(_CURRENT_DIR, "..", ".."))
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from app.search.meilisearch_client import (
-    get_meilisearch_client,
+from app.search.meilisearch_client import (  # noqa: E402
     EXPECTED_PRIMARY_KEY,
+    get_meilisearch_client,
 )
-from tests.search.fixtures import setup_test_index, teardown_test_index, TEST_INDEX_UID
+from tests.search.fixtures import setup_test_index, teardown_test_index  # noqa: E402
 
 
 def serialize_product_document(

@@ -27,13 +27,14 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import inspect
-from app.main import app
-from app.db.session import SessionLocal, engine
-from app.models import User, SellerApplication, SupportQuery, Category, Product
-from app.core.auth import create_access_token, hash_password
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import inspect  # noqa: E402
+
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Category, Product, SellerApplication, User  # noqa: E402
 
 client = TestClient(app)
 

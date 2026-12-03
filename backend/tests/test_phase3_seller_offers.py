@@ -17,51 +17,49 @@ Verifies:
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.routes.admin import (
+    get_admin_offer_detail,
+    list_admin_offers,
+)
+from app.api.routes.seller import (
+    create_seller_offer,
+    delete_seller_offer,
+    list_seller_offers,
+    list_seller_products,
+    pause_seller_offer,
+    resume_seller_offer,
+    submit_seller_offer_for_approval,
+    update_seller_offer,
+)
+from app.core.dependencies import SellerContext
 from app.db.session import Base
-from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
-from app.models.user import User, SellerApplication
-from app.models.seller_offer import SellerOffer
 from app.models.order import Order, OrderItem
+from app.models.product import Category, Product, ProductVariant
+from app.models.seller_offer import SellerOffer
+from app.models.user import SellerApplication, User
 from app.schemas.seller_offer import (
+    AdminOfferReviewRequest,
     SellerOfferCreate,
     SellerOfferUpdate,
-    AdminOfferReviewRequest,
 )
 from app.services.offer_service import (
-    validate_offer_parameters,
+    ensure_utc,
     evaluate_offer_status,
     get_active_offer_for_item,
     get_effective_pricing,
-    format_offer_response,
     get_eligible_deals,
-    ensure_utc,
+    validate_offer_parameters,
 )
 from app.services.ranking_service import (
-    get_verified_sales_query,
     calculate_trending_scores,
-)
-from app.core.dependencies import SellerContext
-from app.api.routes.seller import (
-    create_seller_offer,
-    list_seller_offers,
-    get_seller_offer_detail,
-    update_seller_offer,
-    submit_seller_offer_for_approval,
-    pause_seller_offer,
-    resume_seller_offer,
-    delete_seller_offer,
-    list_seller_products,
-)
-from app.api.routes.admin import (
-    list_admin_offers,
-    get_admin_offer_detail,
-    review_admin_offer,
+    get_verified_sales_query,
 )
 
 
@@ -87,7 +85,6 @@ def db_session():
 
 def _seed_test_data(db):
     """Seed test admin, sellers, categories, products, and variants."""
-    now = datetime.now(timezone.utc)
 
     admin_user = User(
         email="admin@test.com",
@@ -1006,10 +1003,6 @@ def test_seller_offers_empty_state_and_product_dropdown_contract(db_session):
     4. Passing limit=10 succeeds and returns active products for the dropdown with variants.
     5. Creating an offer with valid payload succeeds.
     """
-    from fastapi.testclient import TestClient
-    from app.main import app
-    from app.core.dependencies import get_current_approved_seller
-    from app.db.session import get_db
 
     seed = _seed_test_data(db_session)
     app1 = db_session.query(SellerApplication).filter(SellerApplication.user_id == seed["seller_1"].id).first()

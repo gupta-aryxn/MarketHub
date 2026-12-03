@@ -30,10 +30,11 @@ Verifies:
    - Retrieve seller refunds and review refund request.
 """
 
-from decimal import Decimal
 import os
 import sys
 import uuid
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -44,10 +45,10 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import Base, get_db
-from app.main import app
-from app import models
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
 
 client = TestClient(app)
 
@@ -385,7 +386,6 @@ def test_seller_orders_and_fulfillment_workflow(seller_dashboard_data):
     prod1 = seller_dashboard_data["prod1"]
     buyer = seller_dashboard_data["buyer"]
     seller1 = seller_dashboard_data["seller1"]
-    seller2 = seller_dashboard_data["seller2"]
     headers1 = {"Authorization": f"Bearer {tokens['seller1']}"}
     headers2 = {"Authorization": f"Bearer {tokens['seller2']}"}
 
@@ -477,7 +477,6 @@ def test_seller_inquiries_and_merchant_replies(seller_dashboard_data):
     prod1 = seller_dashboard_data["prod1"]
     buyer = seller_dashboard_data["buyer"]
     seller1 = seller_dashboard_data["seller1"]
-    seller2 = seller_dashboard_data["seller2"]
     headers1 = {"Authorization": f"Bearer {tokens['seller1']}"}
     headers2 = {"Authorization": f"Bearer {tokens['seller2']}"}
 

@@ -3,40 +3,45 @@ End-to-End Verification Test for Seller Dashboard Graph Navigation, Bulk Price F
 Refund Routing & Badge, Analytics Timeframes, and Complete CSV Removal.
 """
 
-import pytest
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Product, Category, ProductVariant
-from app.models.order import Order, OrderItem, ReturnRequest, RefundRequest
-from app.models.product import Product, Category, ProductVariant, ProductReview
-from app.models.support import SupportQuery
 from app.api.routes.seller import (
+    BulkPriceUpdatePayload,
     SellerContext,
-    get_seller_overview_stats,
-    get_seller_analytics,
-    get_product_profitability,
-    get_product_demand_insights,
-    get_shipping_performance_analytics,
-    get_seller_customer_insights,
     bulk_price_update_preview,
     bulk_update_product_prices,
-    BulkPriceUpdatePayload,
-    list_seller_orders as get_seller_orders,
-    list_seller_products as get_seller_products,
-    list_seller_returns as get_seller_returns,
-    list_seller_refunds as get_seller_refunds,
+    get_product_demand_insights,
+    get_product_profitability,
+    get_seller_analytics,
+    get_seller_customer_insights,
     get_seller_inquiries,
-    resolve_analytics_period_bounds,
-    get_period_datetime_bounds,
-    to_kolkata_date,
+    get_seller_overview_stats,
+    get_shipping_performance_analytics,
 )
+from app.api.routes.seller import (
+    list_seller_orders as get_seller_orders,
+)
+from app.api.routes.seller import (
+    list_seller_products as get_seller_products,
+)
+from app.api.routes.seller import (
+    list_seller_refunds as get_seller_refunds,
+)
+from app.api.routes.seller import (
+    list_seller_returns as get_seller_returns,
+)
+from app.db.session import Base
+from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
+from app.models.product import Category, Product, ProductVariant
+from app.models.support import SupportQuery
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")
@@ -67,7 +72,6 @@ def setup_data(db: Session):
     now_kolkata = datetime.now(kolkata_tz)
     today_kolkata = now_kolkata.date()
     yesterday_kolkata = today_kolkata - timedelta(days=1)
-    two_days_ago_kolkata = today_kolkata - timedelta(days=2)
 
     # 1. Create Merchant
     user = User(

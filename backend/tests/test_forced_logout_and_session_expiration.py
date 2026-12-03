@@ -2,28 +2,29 @@
 and forced logout behaviors across ADMIN, SELLER, and BUYER roles.
 """
 
-import sys
 import os
+import sys
 import time
+from datetime import datetime, timedelta, timezone
+
 import jwt
-from datetime import datetime, timezone, timedelta
 
 # Ensure backend directory is in sys.path
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.db.session import SessionLocal
-from app.main import app
-from app.models import User, SellerApplication
-from app.core.auth import (
-    hash_password,
-    create_access_token,
-    revoke_token,
-    JWT_SECRET_KEY,
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.core.auth import (  # noqa: E402
     ALGORITHM,
+    JWT_SECRET_KEY,
+    create_access_token,
+    hash_password,
 )
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import SellerApplication, User  # noqa: E402
 
 client = TestClient(app)
 

@@ -25,11 +25,10 @@ if os.path.exists(_env_path):
     load_dotenv(dotenv_path=_env_path, override=False)
 load_dotenv(override=False)
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session  # noqa: E402
 
-from app.integrations.email_templates import (
+from app.integrations.email_templates import (  # noqa: E402
     build_order_cancellation_email,
-    build_seller_order_cancellation_email,
     build_order_confirmation_email,
     build_order_delivered_email,
     build_order_shipped_email,
@@ -41,13 +40,14 @@ from app.integrations.email_templates import (
     build_seller_application_approval_email,
     build_seller_application_rejection_email,
     build_seller_application_submitted_email,
+    build_seller_order_cancellation_email,
     build_seller_order_email,
     build_support_query_acknowledgment_email,
     build_support_reply_email,
     build_verification_code_email,
     build_welcome_email,
 )
-from app.models import SellerApplication, User, SupportQueryReply
+from app.models import SellerApplication, SupportQueryReply, User  # noqa: E402
 
 logger = logging.getLogger("markethub.notifications")
 

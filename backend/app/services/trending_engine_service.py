@@ -16,18 +16,17 @@ Orchestrates the entire Phase 3 pipeline:
 
 from __future__ import annotations
 
-from collections import defaultdict
 import json
 import logging
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.admin import PlatformSetting
 from app.models.homepage import HomepageRankingsCache
 from app.models.product import Category, Product
 from app.models.trending import TrendingNowCache
@@ -37,7 +36,6 @@ from app.services.external_trend_service import external_trend_service
 from app.services.trend_ai_service import trend_ai_service
 from app.services.trend_intelligence_service import trend_intelligence_service
 from app.services.trending_scorer import ScoredTrendingProduct, trending_scorer
-from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger(__name__)
 

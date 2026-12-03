@@ -1,17 +1,18 @@
 """Seller Offer business logic, validation, lifecycle, and pricing resolution service."""
 
+import logging
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Optional, List, Dict, Any, Tuple
-from sqlalchemy.orm import Session, object_session
-from sqlalchemy import or_, and_, desc
-from fastapi import HTTPException, status
+from typing import Any, Dict, List, Optional, Tuple
 
+from fastapi import HTTPException, status
+from sqlalchemy import desc, or_
+from sqlalchemy.orm import Session, object_session
+
+from app.models.product import Product, ProductVariant
 from app.models.seller_offer import SellerOffer
-from app.models.product import Product, ProductVariant, Category
-from app.models.user import User, SellerApplication
+from app.models.user import SellerApplication, User
 from app.search import search_sync
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +199,7 @@ def validate_offer_parameters(
     else:
         active_vars = (
             db.query(ProductVariant)
-            .filter(ProductVariant.product_id == product.id, ProductVariant.is_active == True)
+            .filter(ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True))
             .order_by(ProductVariant.id.asc())
             .all()
         )
@@ -360,13 +361,13 @@ def get_effective_pricing(
             if active_offer is not None:
                 active_var_count = (
                     db.query(ProductVariant)
-                    .filter(ProductVariant.product_id == product.id, ProductVariant.is_active == True)
+                    .filter(ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True))
                     .count()
                 )
     else:
         active_vars = (
             db.query(ProductVariant)
-            .filter(ProductVariant.product_id == product.id, ProductVariant.is_active == True)
+            .filter(ProductVariant.product_id == product.id, ProductVariant.is_active.is_(True))
             .order_by(ProductVariant.id.asc())
             .all()
         )
@@ -453,7 +454,7 @@ def apply_active_offers_to_public_items(
             v_ids = [o.variant_id for offs in variant_offers.values() for o in offs if o.variant_id is not None]
             if v_ids:
                 for vid, vprice in db.query(ProductVariant.id, ProductVariant.price).filter(
-                    ProductVariant.id.in_(v_ids), ProductVariant.is_active == True
+                    ProductVariant.id.in_(v_ids), ProductVariant.is_active.is_(True)
                 ).all():
                     var_price_map[int(vid)] = Decimal(str(vprice))
     except Exception:
@@ -539,13 +540,13 @@ def get_eligible_deals(
             SellerOffer.status.in_(["ACTIVE", "APPROVED", "SCHEDULED"]),
             SellerOffer.start_date <= now,
             SellerOffer.end_date >= now,
-            Product.is_active == True,
+            Product.is_active.is_(True),
             Product.moderation_status == "APPROVED",
             User.account_status == "ACTIVE",
             User.deleted_at.is_(None),
             or_(
                 SellerOffer.variant_id.is_(None),
-                ProductVariant.is_active == True,
+                ProductVariant.is_active.is_(True),
             ),
         )
     )

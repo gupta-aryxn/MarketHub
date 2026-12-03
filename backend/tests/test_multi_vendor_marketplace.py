@@ -16,18 +16,19 @@ Covers:
 import os
 import sys
 import uuid
+
 import pytest
-from datetime import datetime
 
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.main import app
-from app.db.session import SessionLocal
-from app import models
-from app.core.auth import hash_password, create_access_token
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
 
 client = TestClient(app)
 
@@ -165,7 +166,6 @@ def test_seller_product_ownership_enforcement(marketplace_env):
     Seller B cannot update or delete Seller A's product (403 Forbidden).
     """
     tokens = marketplace_env["tokens"]
-    seller1 = marketplace_env["seller1"]
     prod1 = marketplace_env["prod1"]
 
     # Seller 2 attempts to edit Seller 1's product
@@ -452,7 +452,6 @@ def test_seller_fulfillment_isolation_and_transitions(marketplace_env):
     Seller 1 can only view and update Seller 1's items.
     """
     seller1_token = marketplace_env["tokens"]["seller1"]
-    seller2_token = marketplace_env["seller2"]
     seller2_jwt = marketplace_env["tokens"]["seller2"]
     buyer_token = marketplace_env["tokens"]["buyer"]
 

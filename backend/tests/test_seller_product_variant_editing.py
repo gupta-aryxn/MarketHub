@@ -1,27 +1,28 @@
 """Comprehensive test suite for Parent Product and Product Variant editing in Seller Dashboard."""
 
-import pytest
 from decimal import Decimal
+
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.routes.seller import (
+    SellerContext,
+    create_product_variant,
+    create_seller_product,
+    update_product_variant,
+    update_seller_product,
+)
 from app.db.session import Base
-from app.models.user import User, SellerApplication
 from app.models.product import Category, Product, ProductVariant
+from app.models.user import SellerApplication, User
 from app.schemas.base import (
     ProductCreate,
     ProductUpdate,
     ProductVariantCreate,
     ProductVariantUpdate,
-)
-from app.api.routes.seller import (
-    SellerContext,
-    create_seller_product,
-    update_seller_product,
-    create_product_variant,
-    update_product_variant,
 )
 
 

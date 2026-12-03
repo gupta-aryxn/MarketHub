@@ -33,18 +33,20 @@ from __future__ import annotations
 import os
 import sys
 from unittest.mock import patch
+
 import pytest
 
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.db.session import SessionLocal
-from app.main import app
-from app.search import search_service
-from app.search.query_understanding import analyze_query, lemmatize_word, normalize_text
-from meilisearch.errors import MeilisearchCommunicationError
+from fastapi.testclient import TestClient  # noqa: E402
+from meilisearch.errors import MeilisearchCommunicationError  # noqa: E402
+
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.search import search_service  # noqa: E402
+from app.search.query_understanding import analyze_query, lemmatize_word, normalize_text  # noqa: E402
 
 
 @pytest.fixture(scope="module")

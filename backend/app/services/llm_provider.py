@@ -21,9 +21,9 @@ import os
 import re
 from typing import Any, Dict, List, Optional
 
-from dotenv import load_dotenv
 import requests
-from pydantic import BaseModel, Field, ValidationError
+from dotenv import load_dotenv
+from pydantic import ValidationError
 
 # Guarantee environment variables from backend/.env are loaded before provider defaults
 _env_path = os.path.join(
@@ -854,8 +854,8 @@ class LLMProviderManager:
         context_description: str,
     ) -> Any:
         """Produce deterministic, high-quality fallback using Phase 1 theme catalog."""
-        from app.services.trend_intelligence_service import DEFAULT_TREND_THEMES
         from app.services.trend_ai_service import AITrendAnalysis
+        from app.services.trend_intelligence_service import DEFAULT_TREND_THEMES
 
         default_theme = DEFAULT_TREND_THEMES.get(theme_key)
         if default_theme:

@@ -10,9 +10,10 @@
 9. Last page with fewer than 10 records.
 """
 
-import sys
 import os
+import sys
 from datetime import datetime, timedelta
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -20,11 +21,10 @@ from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.seller import SellerAuditLog
 from app.api.routes.seller import SellerContext, get_seller_audit_logs
-from app.services.seller_service import log_seller_activity
+from app.db.session import Base
+from app.models.seller import SellerAuditLog
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

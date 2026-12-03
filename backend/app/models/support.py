@@ -1,16 +1,17 @@
 """Customer support queries and replies database models."""
 
 from sqlalchemy import (
+    Boolean,
     Column,
+    DateTime,
+    ForeignKey,
     Integer,
     String,
     Text,
-    Boolean,
-    DateTime,
-    ForeignKey,
     func,
 )
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

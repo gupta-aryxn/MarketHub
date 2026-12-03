@@ -17,9 +17,9 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import date, datetime, timezone
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
+
 import pytest
 import requests
 from pydantic import ValidationError
@@ -29,20 +29,14 @@ from sqlalchemy.orm import sessionmaker
 from app.db.session import Base
 from app.models.product import Category, Product, ProductEmbedding, ProductVariant
 from app.models.user import SellerApplication, User
+from app.search.embeddings import BaseEmbeddingProvider, EmbeddingProviderError
 from app.services.trend_ai_service import (
     AITrendAnalysis,
     AITrendMatchedProduct,
     OllamaTrendClassifier,
     TrendAIService,
     normalize_cosine_similarity,
-    trend_ai_service,
 )
-from app.services.trend_intelligence_service import (
-    DEFAULT_TREND_THEMES,
-    AggregatedMatchedProduct,
-    TrendContext,
-)
-from app.search.embeddings import BaseEmbeddingProvider, EmbeddingProviderError
 
 
 @pytest.fixture

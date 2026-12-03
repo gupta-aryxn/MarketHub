@@ -15,15 +15,12 @@ Verifies:
 """
 
 import io
-import os
 import sys
-import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -33,15 +30,15 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from app.core.security import create_access_token, hash_password
-from app.db.session import Base, get_db
-from app.models.user import User, UserAddress, VerificationCode, SellerApplication, RevokedToken
-from app.models.product import Category, Product, ProductVariant
-from app.models.order import Order, OrderItem, ReturnRequest
-from app.models.cart import Cart, CartItem
-from app.models.wishlist import Wishlist, WishlistItem
-from app.models.seller import SellerAuditLog
-from app.main import app
+from app.core.security import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models.cart import Cart, CartItem  # noqa: E402
+from app.models.order import Order, OrderItem, ReturnRequest  # noqa: E402
+from app.models.product import Category, Product, ProductVariant  # noqa: E402
+from app.models.seller import SellerAuditLog  # noqa: E402
+from app.models.user import RevokedToken, SellerApplication, User, UserAddress, VerificationCode  # noqa: E402
+from app.models.wishlist import Wishlist, WishlistItem  # noqa: E402
 
 PASSWORD = "SecurePassword123!"
 

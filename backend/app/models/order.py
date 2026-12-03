@@ -1,17 +1,18 @@
 """Orders, order items, returns, reverse logistics pickups, and refund requests."""
 
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Text,
-    Numeric,
     Boolean,
+    Column,
     DateTime,
     ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
     func,
 )
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

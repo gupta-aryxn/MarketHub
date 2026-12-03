@@ -1,72 +1,67 @@
 """MarketHub API Route Handler."""
 
-import os
-import uuid
-import time
-import json
-import hmac
-import ipaddress
-import re
 import logging
-from typing import Optional, List, Dict, Any, Literal
+import re
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta, date, time as dt_time
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Header, UploadFile, File
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette.requests import Request
-from starlette.responses import Response, FileResponse
-from sqlalchemy.orm import Session, aliased, joinedload, selectinload
-from sqlalchemy import func, cast, Date, or_, desc, and_, case
-import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import desc, func, or_
+from sqlalchemy.orm import Session
 
-from app.core.config import *
-from app.core.security import *
-from app.core.dependencies import *
 from app.core.dependencies import (
-    _sellable_products_query,
-    _get_sellable_product,
-    _has_product_variants,
-    _get_default_variant,
-)
-from app.services.product_service import (
-    _sync_parent_stock_from_variants,
-    detect_image_type,
-    cleanup_orphaned_product_image,
-)
-from app.services.order_service import (
-    _restore_order_item_inventory,
-    _refresh_order_status,
-    format_order_response,
-)
-from app.services.cart_service import (
-    get_or_create_cart,
-    build_cart_response,
-)
-from app.services.wishlist_service import (
-    get_or_create_wishlist,
-)
-from app.services.seller_service import (
-    _record_return_event,
-    _return_payload,
-    _serialize_return,
-    _change_replacement_stock,
-)
-from app.services.homepage_service import (
-    init_homepage_sections,
-    serialize_public_product_model,
-    serialize_category_model,
-    serialize_homepage_section,
-    check_has_unpublished_changes,
+    get_current_user,
+    get_optional_current_user,
+    security,
 )
 from app.db.session import get_db
-from app.models import *
-from app.schemas import *
-from app.integrations.notifications import send_seller_notification, send_support_reply_notification
-from app.search.product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
-from app.services.offer_service import get_active_offer_for_item, compute_offer_price_for_base
-from app.search import search_sync
-from app.search import search_service
+from app.models import (
+    Category,
+    Order,
+    OrderItem,
+    Product,
+    ProductReview,
+    ProductReviewVote,
+    ProductVariant,
+    SellerApplication,
+    SellerOffer,
+    SupportQuery,
+    User,
+)
+from app.schemas import (
+    ProductDeliveryCheckRequest,
+    ProductDeliveryCheckResponse,
+    ProductInquiriesResponse,
+    ProductInquiryItem,
+    ProductInquiryReplyItem,
+    ProductReviewCreate,
+    ProductReviewItem,
+    ProductReviewsSummaryResponse,
+    ProductReviewUpdate,
+    ProductVariantItem,
+    PublicProductItem,
+    PublicProductsListResponse,
+    ReviewHelpfulVoteResponse,
+    SellerPublicInfo,
+)
+from app.schemas.base import (
+    AICompareResponse,
+    ProductAskAIRequest,
+    ProductAskAIResponse,
+    SimilarProductsResponse,
+)
+from app.search.product_visibility import effective_product_stock, public_product_filters
+from app.services.homepage_service import (
+    serialize_public_product_model,
+)
+from app.schemas.base import (
+    AICompareResponse,
+    ProductAskAIRequest,
+    ProductAskAIResponse,
+    SimilarProductsResponse,
+)
+from app.services.offer_service import compute_offer_price_for_base, get_active_offer_for_item
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +178,7 @@ def list_public_products(
     if product_ids:
         db_variants = (
             db.query(ProductVariant)
-            .filter(ProductVariant.product_id.in_(product_ids), ProductVariant.is_active == True)
+            .filter(ProductVariant.product_id.in_(product_ids), ProductVariant.is_active.is_(True))
             .order_by(ProductVariant.id.asc())
             .all()
         )
@@ -370,7 +365,7 @@ def get_public_product(
 
     db_variants = (
         db.query(ProductVariant)
-        .filter(ProductVariant.product_id == p.id, ProductVariant.is_active == True)
+        .filter(ProductVariant.product_id == p.id, ProductVariant.is_active.is_(True))
         .order_by(ProductVariant.id.asc())
         .all()
     )
@@ -491,7 +486,7 @@ def get_public_product(
         .join(Product, Product.id == ProductReview.product_id)
         .filter(
             Product.seller_id == p.seller_id,
-            Product.is_active == True,
+            Product.is_active.is_(True),
             or_(
                 ProductReview.comment.is_(None),
                 ~ProductReview.comment.startswith("[This review has been removed"),
@@ -744,7 +739,6 @@ def get_product_reviews(
         )
         user_voted_ids = {v[0] for v in votes}
 
-    total_reviews = len(reviews)
     distribution = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
     sum_ratings = 0
     user_review_item = None
@@ -1127,7 +1121,7 @@ def get_product_inquiries(
 
     queries = (
         db.query(SupportQuery)
-        .filter(SupportQuery.product_id == product_id, SupportQuery.is_public == True)
+        .filter(SupportQuery.product_id == product_id, SupportQuery.is_public.is_(True))
         .order_by(SupportQuery.created_at.desc())
         .all()
     )

@@ -14,8 +14,8 @@ from __future__ import annotations
 import math
 import os
 import sys
-import time
 from unittest.mock import MagicMock, patch
+
 import pytest
 
 # Ensure backend directory is in sys.path
@@ -23,11 +23,10 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app.models import Product
-from app.search.product_document import get_eligible_products_query
-from app.search.meilisearch_client import get_meilisearch_client, get_products_index, MEILI_INDEX
-from cli.reindex_meilisearch import reindex_all_products
+from app.db.session import SessionLocal  # noqa: E402
+from app.search.meilisearch_client import get_meilisearch_client, get_products_index  # noqa: E402
+from app.search.product_document import get_eligible_products_query  # noqa: E402
+from cli.reindex_meilisearch import reindex_all_products  # noqa: E402
 
 
 @pytest.fixture(scope="module")

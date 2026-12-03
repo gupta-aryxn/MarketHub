@@ -12,10 +12,10 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: E402
 
-from app.main import app
-from app.services.personalized_homepage_service import get_personalized_featured_products
+from app.main import app  # noqa: E402
+from app.services.personalized_homepage_service import get_personalized_featured_products  # noqa: E402
 
 
 def _make_prod(pid: int, cat_id: int, seller_id: int = 1, name: str | None = None):

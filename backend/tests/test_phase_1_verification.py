@@ -12,7 +12,6 @@ Tests:
 import os
 import sys
 import uuid
-import time
 from decimal import Decimal
 
 # Ensure backend root is in sys.path
@@ -20,25 +19,24 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from sqlalchemy import inspect
-from app.main import app, PRODUCT_UPLOAD_DIR
-from app.db.session import SessionLocal, engine
-from app.models import (
-    User,
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import inspect  # noqa: E402
+
+from app.core.auth import (  # noqa: E402
+    JWT_SECRET_KEY,
+    create_access_token,
+    hash_password,
+    is_token_revoked,
+)
+from app.db.session import SessionLocal, engine  # noqa: E402
+from app.main import PRODUCT_UPLOAD_DIR, app  # noqa: E402
+from app.models import (  # noqa: E402
     Category,
-    Product,
     InventoryAdjustment,
+    Product,
     RevokedToken,
     SellerApplication,
-)
-from app.core.auth import (
-    create_access_token,
-    decode_access_token,
-    revoke_token,
-    is_token_revoked,
-    hash_password,
-    JWT_SECRET_KEY,
+    User,
 )
 
 client = TestClient(app)
@@ -228,7 +226,7 @@ def test_task3_currency_precision():
         assert res.status_code == 201, f"Product creation failed: {res.text}"
         data = res.json()
         assert data["price"] == 19.99, f"Expected 19.99, got {data['price']}"
-        assert isinstance(data["price"], float), f"JSON response should serialize price as numeric float for frontend compatibility"
+        assert isinstance(data["price"], float), "JSON response should serialize price as numeric float for frontend compatibility"
         print(f"[PASS] API returned price as JSON numeric float: {data['price']}")
 
         # Verify in database that it is loaded as Decimal
@@ -365,7 +363,7 @@ def test_task6_authentication_rate_limiting():
 
         print(f"Signup status codes: {signup_statuses}")
         assert 429 in signup_statuses, f"Expected HTTP 429 for rapid signup requests, got {signup_statuses}"
-        print(f"[PASS] Signup rate limiting enforced successfully with HTTP 429")
+        print("[PASS] Signup rate limiting enforced successfully with HTTP 429")
     finally:
         if hasattr(limiter, "_storage") and hasattr(limiter._storage, "reset"):
             limiter._storage.reset()

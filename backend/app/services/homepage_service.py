@@ -5,22 +5,22 @@ the ranking engine (Phase 2 & Phase 4), seller deals (Phase 3), and categories.
 Manual curation has been completely deprecated and removed.
 """
 
+import logging
+import time
 from collections import defaultdict
 from datetime import datetime, timezone
-import time
 from typing import Any, Dict, List, Optional
-from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models.product import Product, Category
-from app.models.user import SellerApplication
-from app.schemas.homepage import HomepageSectionResponse, HomepageItemResponse
-from app.schemas.product import PublicProductItem, CategoryResponse
+logger = logging.getLogger(__name__)
 
-try:
-    from app.search.product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
-except ImportError:
-    from app.search.product_visibility import effective_product_stock, homepage_item_limit, public_product_filters
+from sqlalchemy import func  # noqa: E402
+from sqlalchemy.orm import Session, joinedload, selectinload  # noqa: E402
+
+from app.models.product import Category, Product  # noqa: E402
+from app.models.user import SellerApplication  # noqa: E402
+from app.schemas.homepage import HomepageSectionResponse  # noqa: E402
+from app.schemas.product import CategoryResponse, PublicProductItem  # noqa: E402
+from app.search.product_visibility import effective_product_stock, public_product_filters  # noqa: E402
 
 AUTOMATIC_HOMEPAGE_SECTIONS_SPEC = [
     {
@@ -293,7 +293,7 @@ def get_automatic_homepage_sections(
             if latest_t_ver:
                 trending_rows = (
                     db.query(TrendingNowCache)
-                    .filter(TrendingNowCache.version == latest_t_ver, TrendingNowCache.is_active == True)
+                    .filter(TrendingNowCache.version == latest_t_ver, TrendingNowCache.is_active.is_(True))
                     .order_by(TrendingNowCache.rank.asc())
                     .limit(30)
                     .all()

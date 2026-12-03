@@ -1,17 +1,16 @@
+import json
+import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import json
 from pathlib import Path
-import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app import models
 from app.core.auth import create_access_token, hash_password
 from app.db.session import SessionLocal
 from app.main import app
-from app import models
-
 
 client = TestClient(app)
 

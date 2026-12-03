@@ -1,70 +1,43 @@
 """MarketHub API Route Handler."""
 
-import os
-import uuid
-import time
-import json
-import hmac
-import ipaddress
-import re
 import logging
-from typing import Optional, List, Dict, Any, Literal
-from decimal import Decimal
-from datetime import datetime, timezone, timedelta, date, time as dt_time
+import re
+from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Header, UploadFile, File
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette.requests import Request
-from starlette.responses import Response, FileResponse
-from sqlalchemy.orm import Session, aliased, joinedload, selectinload
-from sqlalchemy import func, cast, Date, or_, desc, and_, case
-import jwt
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.config import *
-from app.core.security import *
-from app.core.dependencies import *
 from app.core.dependencies import (
-    _sellable_products_query,
+    _get_default_variant,
     _get_sellable_product,
     _has_product_variants,
-    _get_default_variant,
-)
-from app.services.product_service import (
-    _sync_parent_stock_from_variants,
-    detect_image_type,
-    cleanup_orphaned_product_image,
-)
-from app.services.order_service import (
-    _restore_order_item_inventory,
-    _refresh_order_status,
-    format_order_response,
-)
-from app.services.cart_service import (
-    get_or_create_cart,
-    build_cart_response,
-)
-from app.services.wishlist_service import (
-    get_or_create_wishlist,
-)
-from app.services.seller_service import (
-    _record_return_event,
-    _return_payload,
-    _serialize_return,
-    _change_replacement_stock,
-)
-from app.services.homepage_service import (
-    init_homepage_sections,
-    serialize_public_product_model,
-    serialize_category_model,
-    serialize_homepage_section,
-    check_has_unpublished_changes,
+    get_current_user,
 )
 from app.db.session import get_db
-from app.models import *
-from app.schemas import *
-from app.integrations.notifications import send_seller_notification, send_support_reply_notification
-from app.search import search_sync
-from app.search import search_service
+from app.models import (
+    Cart,
+    CartItem,
+    Product,
+    ProductEmbedding,
+    ProductVariant,
+    SellerApplication,
+    User,
+)
+from app.schemas import (
+    CartItemAddRequest,
+    CartItemUpdateRequest,
+    CartResponse,
+    CartSyncRequest,
+)
+from app.services.cart_service import (
+    build_cart_response,
+    get_or_create_cart,
+)
+from app.services.homepage_service import (
+    serialize_public_product_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +75,7 @@ def add_to_cart(
         var = db.query(ProductVariant).filter(
             ProductVariant.id == payload.variant_id,
             ProductVariant.product_id == prod.id,
-            ProductVariant.is_active == True,
+            ProductVariant.is_active.is_(True),
         ).first()
         if not var:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product variant not found")
@@ -258,7 +231,7 @@ def sync_guest_cart(
             var = db.query(ProductVariant).filter(
                 ProductVariant.id == var_id,
                 ProductVariant.product_id == prod.id,
-                ProductVariant.is_active == True,
+                ProductVariant.is_active.is_(True),
             ).first()
             if not var:
                 continue
@@ -315,7 +288,6 @@ _UNIT_TOKENS = {"inch", "inches", "cm", "mm", "gb", "tb", "mb", "oz", "ml", "kg"
 
 def _extract_product_head_nouns(name: str) -> tuple[str, str]:
     """Extract normalized last-1 and last-2 meaningful nouns from a product title for substitute detection."""
-    import re
     from app.search.taxonomy import TAXONOMY_REGISTRY
 
     tokens = [t for t in re.findall(r"[a-z0-9]+", (name or "").lower()) if not t.isdigit()]
@@ -376,13 +348,12 @@ def get_cart_cross_sell_recommendations(
     - P1: Per-item max embedding similarity + complementary category scoring.
     - P2: Historical OrderItem co-occurrence boost from non-cancelled orders.
     """
-    from collections import defaultdict
     import math
-    from sqlalchemy import func
+    from collections import defaultdict
+
     from app.models.order import Order, OrderItem
     from app.search.embeddings import cosine_similarity
-    from app.services.homepage_service import serialize_public_product_model
-    from app.search.product_visibility import public_product_filters, effective_product_stock
+    from app.search.product_visibility import effective_product_stock, public_product_filters
 
     clean_ids = list(dict.fromkeys(int(pid) for pid in payload.product_ids if isinstance(pid, int) and pid > 0))
     if not clean_ids:

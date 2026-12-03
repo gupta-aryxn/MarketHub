@@ -1,34 +1,35 @@
 """Unit tests for Global ID-Based Search across MarketHub Admin Dashboard."""
 
-import sys
 import os
-import pytest
+import sys
 from datetime import datetime, timezone
 from decimal import Decimal
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductReview
-from app.models.order import Order, OrderItem, ReturnRequest, RefundRequest
-from app.models.support import SupportQuery
-from app.models.admin import AdminAuditLog
 from app.api.routes.admin import (
-    list_admin_users,
-    list_seller_applications,
-    list_admin_products,
-    get_admin_support_queries,
-    list_admin_orders,
-    list_admin_returns,
-    list_admin_refunds,
-    list_admin_reviews,
     get_admin_audit_logs,
     get_admin_dashboard_stats,
+    get_admin_support_queries,
+    list_admin_orders,
+    list_admin_products,
+    list_admin_refunds,
+    list_admin_returns,
+    list_admin_reviews,
+    list_admin_users,
+    list_seller_applications,
 )
+from app.db.session import Base
+from app.models.admin import AdminAuditLog
+from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
+from app.models.product import Category, Product, ProductReview
+from app.models.support import SupportQuery
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

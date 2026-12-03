@@ -1,9 +1,8 @@
 """Domain Pydantic schemas for seller."""
 
-from typing import Optional, List, Dict, Any, Literal
-from decimal import Decimal
-from datetime import datetime
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel
 
 from app.schemas.base import (
     OrderItemFulfillmentUpdate,

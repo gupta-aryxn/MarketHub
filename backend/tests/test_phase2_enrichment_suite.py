@@ -15,43 +15,36 @@ Tests:
 
 from __future__ import annotations
 
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
 from app.db.session import Base
 from app.models.product import (
-    Product,
     Category,
-    ProductEnrichmentDraft,
+    Product,
     ProductEmbedding,
+    ProductEnrichmentDraft,
     SearchSyncOutbox,
 )
 from app.models.user import User
 from app.services.llm_provider import (
-    LLMProviderManager,
     LLMTransientError,
-    LLMProviderError,
 )
-from app.services.product_classification_service import (
-    ProductClassificationService,
-    EnrichmentGroup,
-)
-from app.services.product_research_service import (
-    ProductResearchService,
+from app.services.product_enrichment_orchestrator import (
+    ProductEnrichmentOrchestrator,
 )
 from app.services.product_enrichment_service import (
-    ProductEnrichmentService,
     EnrichedProductPayload,
 )
 from app.services.product_enrichment_validator import (
     ProductEnrichmentValidator,
 )
-from app.services.product_enrichment_orchestrator import (
-    ProductEnrichmentOrchestrator,
-    OrchestrationBatchResult,
+from app.services.product_research_service import (
+    ProductResearchService,
 )
 
 
@@ -312,7 +305,6 @@ def test_safety_invariants_live_data_and_downstream_untouched(isolated_db):
 
 def test_batch_recovers_session_after_commit_failure(isolated_db):
     """Verify a DB commit failure on one product rolls back cleanly so subsequent products succeed."""
-    from sqlalchemy.exc import IntegrityError
 
     p1 = Product(id=801, seller_id=1, category_id=2, name="Handwoven Jute Rug", price=1200.0, is_active=True)
     p2 = Product(id=802, seller_id=1, category_id=2, name="Ceramic Tea Set", price=850.0, is_active=True)
@@ -359,7 +351,6 @@ def test_batch_recovers_session_after_commit_failure(isolated_db):
 
 def test_batch_recovers_session_after_manual_review_commit_failure(isolated_db):
     """Verify a commit failure on a MANUAL_REVIEW product rolls back and allows the next product to succeed."""
-    from sqlalchemy.exc import IntegrityError
 
     p_quarantine = Product(id=811, seller_id=1, category_id=2, name="Inactive Item", price=500.0, is_active=False)
     p_active = Product(id=812, seller_id=1, category_id=2, name="Cotton Table Runner", price=450.0, is_active=True)

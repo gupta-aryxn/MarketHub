@@ -12,22 +12,23 @@ Business Rules Verified:
 7. Post-commit guarantee and audit log verification.
 """
 
-from decimal import Decimal
 import uuid
+from decimal import Decimal
+
 import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
+from app import models
 from app.api.routes.orders import cancel_buyer_order
 from app.api.routes.seller import update_order_fulfillment
-from app.schemas.base import OrderCancelRequest, OrderItemFulfillmentUpdate
-from app.core.dependencies import SellerContext
 from app.core.auth import hash_password
-from app import models
+from app.core.dependencies import SellerContext
+from app.db.session import Base
 from app.integrations import notifications
+from app.schemas.base import OrderCancelRequest, OrderItemFulfillmentUpdate
 
 # Isolated SQLite in-memory engine for fast test execution
 _test_engine = create_engine(

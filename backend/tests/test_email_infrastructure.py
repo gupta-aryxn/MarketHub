@@ -12,8 +12,7 @@ Tests:
 
 import os
 import sys
-from unittest.mock import AsyncMock, MagicMock, patch
-import pytest
+from unittest.mock import MagicMock, patch
 
 if "aiosmtplib" not in sys.modules:
     sys.modules["aiosmtplib"] = MagicMock()
@@ -23,15 +22,15 @@ from app.integrations.email_templates import (
     build_order_cancellation_email,
     build_order_confirmation_email,
     build_order_shipped_email,
+    build_refund_status_email,
+    build_return_inspection_email,
+    build_return_requested_email,
+    build_return_status_update_email,
     build_seller_application_approval_email,
     build_seller_application_rejection_email,
     build_seller_order_email,
     build_support_reply_email,
     build_welcome_email,
-    build_return_requested_email,
-    build_return_status_update_email,
-    build_return_inspection_email,
-    build_refund_status_email,
 )
 from app.integrations.notifications import (
     create_email_message,
@@ -41,16 +40,15 @@ from app.integrations.notifications import (
     send_order_cancellation_notification,
     send_order_confirmation_notification,
     send_order_shipped_notification,
+    send_refund_status_notification,
+    send_return_inspection_notification,
+    send_return_requested_notification,
+    send_return_status_update_notification,
     send_seller_notification,
     send_seller_order_notification,
     send_support_reply_notification,
     send_welcome_notification,
-    send_return_requested_notification,
-    send_return_status_update_notification,
-    send_return_inspection_notification,
-    send_refund_status_notification,
 )
-
 
 # =============================================================================
 # 1. Configuration & Priority Tests

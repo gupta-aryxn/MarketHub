@@ -10,8 +10,8 @@ Tests:
 6. Frontend storage logic: verified that sessionStorage is strictly isolated per tab.
 """
 
-import sys
 import os
+import sys
 import uuid
 
 # Ensure backend root is on Python module search path
@@ -19,12 +19,13 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.main import app
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication
-from app.core.auth import hash_password, create_access_token, decode_access_token, is_token_revoked
-import jwt
+import jwt  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.core.auth import hash_password, is_token_revoked  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import SellerApplication, User  # noqa: E402
 
 
 def run_tests():

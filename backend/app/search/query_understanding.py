@@ -29,7 +29,6 @@ from typing import Any
 from app.search.taxonomy import (
     TAXONOMY_REGISTRY,
     THEMATIC_INTENTS,
-    CategoryTaxonomy,
     ProductType,
     ThematicIntent,
 )

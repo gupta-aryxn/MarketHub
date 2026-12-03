@@ -1,17 +1,18 @@
 """User, authentication, address, and merchant application database models."""
 
 from sqlalchemy import (
+    Boolean,
     Column,
+    Date,
+    DateTime,
+    ForeignKey,
     Integer,
     String,
     Text,
-    Boolean,
-    DateTime,
-    Date,
-    ForeignKey,
     func,
 )
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

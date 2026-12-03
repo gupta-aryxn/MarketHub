@@ -20,6 +20,7 @@ import sys
 import uuid
 from decimal import Decimal
 from unittest.mock import patch
+
 import pytest
 
 # Ensure backend directory is in sys.path
@@ -27,15 +28,14 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication, Category, Product, InventoryAdjustment
-from app.core.auth import hash_password
-from app.main import app
-from app.search import meilisearch_client
-from app.search import search_sync
-from app.search import search_service
-from meilisearch.errors import MeilisearchCommunicationError
+from fastapi.testclient import TestClient  # noqa: E402
+from meilisearch.errors import MeilisearchCommunicationError  # noqa: E402
+
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Category, Product, SellerApplication, User  # noqa: E402
+from app.search import meilisearch_client, search_service, search_sync  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -209,8 +209,6 @@ def test_category_and_seller_filters(db_session, search_fixture):
     """Test filtering by category_id and seller_id."""
     suffix = search_fixture["suffix"]
     cat_tech = search_fixture["cat_tech"]
-    cat_home = search_fixture["cat_home"]
-    seller1 = search_fixture["seller1"]
     seller2 = search_fixture["seller2"]
 
     # Filter Tech

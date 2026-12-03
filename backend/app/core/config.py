@@ -1,7 +1,8 @@
 """Application configuration loaded from environment variables."""
 
-import os
 import ipaddress
+import os
+
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

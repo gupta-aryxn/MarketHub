@@ -14,16 +14,14 @@ if "DATABASE_URL" not in os.environ or "markethub" in os.environ.get("DATABASE_U
     if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true":
         os.environ["DATABASE_URL"] = "sqlite:///./test_temp.db"
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import sessionmaker
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import SessionLocal, engine, get_db
-from app.main import app as fastapi_app
-from app.db.session import Base
-import app.models as app_models
-from app import models
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, engine, get_db  # noqa: E402
+from app.main import app as fastapi_app  # noqa: E402
 
 Base.metadata.create_all(bind=engine)
 

@@ -2,8 +2,9 @@
 
 import sys
 import uuid
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
 from fastapi import HTTPException
 from starlette.requests import Request
 
@@ -13,15 +14,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.api.routes.auth import google_auth, link_google_account, unlink_google_account
+from app.core.security import hash_password, verify_password
 from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.core.security import verify_password, hash_password
+from app.models.user import SellerApplication, User
 from app.schemas.base import GoogleAuthRequest
 from app.services.google_auth_service import (
-    verify_google_id_token,
     GoogleAuthVerificationError,
+    verify_google_id_token,
 )
-from app.api.routes.auth import google_auth, login, signup, link_google_account, unlink_google_account
 
 
 @pytest.fixture(scope="module")

@@ -32,31 +32,32 @@ Verifies:
    - Querying from a fresh session proves physical persistence (not uncommitted identity-map artifact)
 """
 
-import pytest
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
+import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi import HTTPException
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant
-from app.models.seller_offer import SellerOffer
-from app.models.seller import SellerAuditLog
-from app.schemas.seller_offer import SellerOfferCreate, SellerOfferUpdate
 from app.api.routes.seller import (
     SellerContext,
     create_seller_offer,
-    update_seller_offer,
-    publish_seller_offer,
-    pause_seller_offer,
-    resume_seller_offer,
-    end_seller_offer,
     delete_seller_offer,
+    end_seller_offer,
     get_seller_audit_logs,
+    pause_seller_offer,
+    publish_seller_offer,
+    resume_seller_offer,
+    update_seller_offer,
 )
+from app.db.session import Base
+from app.models.product import Category, Product, ProductVariant
+from app.models.seller import SellerAuditLog
+from app.models.seller_offer import SellerOffer
+from app.models.user import SellerApplication, User
+from app.schemas.seller_offer import SellerOfferCreate, SellerOfferUpdate
 
 
 @pytest.fixture

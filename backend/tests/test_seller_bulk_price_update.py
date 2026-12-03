@@ -1,21 +1,21 @@
 """Unit and integration tests for Seller Dashboard Bulk Price Update feature."""
 
+
 import pytest
-from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Product, Category, ProductVariant
 from app.api.routes.seller import (
-    bulk_update_product_prices,
-    bulk_price_update_preview,
     BulkPriceUpdatePayload,
     SellerContext,
+    bulk_price_update_preview,
+    bulk_update_product_prices,
 )
+from app.db.session import Base
+from app.models.product import Category, Product, ProductVariant
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

@@ -18,30 +18,31 @@
    - Strict seller data isolation.
 """
 
-import sys
 import os
-import pytest
+import sys
 from datetime import datetime, timezone
 from decimal import Decimal
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product
-from app.models.order import Order, OrderItem, RefundRequest
-from app.models.support import SupportQuery, SupportQueryReply
 from app.api.routes.seller import (
     SellerContext,
-    list_seller_products,
-    list_seller_refunds,
+    get_seller_analytics,
     get_seller_inquiries,
     list_seller_orders,
-    get_seller_analytics,
+    list_seller_products,
+    list_seller_refunds,
 )
+from app.db.session import Base
+from app.models.order import Order, OrderItem, RefundRequest
+from app.models.product import Category, Product
+from app.models.support import SupportQuery, SupportQueryReply
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

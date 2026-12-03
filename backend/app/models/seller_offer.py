@@ -1,17 +1,18 @@
 """Seller Offer database model for promotional and discount pricing."""
 
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Numeric,
-    DateTime,
     Boolean,
+    Column,
+    DateTime,
     ForeignKey,
     Index,
+    Integer,
+    Numeric,
+    String,
     func,
 )
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

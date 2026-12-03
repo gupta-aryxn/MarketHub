@@ -1,86 +1,120 @@
 """MarketHub API Route Handler."""
 
-import os
-import uuid
-import time
 import json
-import hmac
-import ipaddress
-import re
 import logging
-from typing import Optional, List, Dict, Any, Literal
+import os
+import time
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from datetime import time as dt_time
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta, date, time as dt_time
+from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Header, UploadFile, File, BackgroundTasks
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette.requests import Request
-from starlette.responses import Response, FileResponse
-from sqlalchemy.orm import Session, aliased, joinedload, selectinload
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy import and_, case, desc, func, or_
+from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.orm.attributes import flag_modified
-from sqlalchemy import func, cast, Date, or_, desc, and_, case, String
-import jwt
 
-from app.core.config import *
-from app.core.security import *
-from app.core.dependencies import *
+from app.core.config import PRODUCT_UPLOAD_DIR
 from app.core.dependencies import (
-    _sellable_products_query,
-    _get_sellable_product,
+    SellerContext,
     _has_product_variants,
-    _get_default_variant,
+    get_current_approved_seller,
+    get_current_user,
     get_seller_reapplication_cooldown_days,
 )
-from app.services.product_service import (
-    _sync_parent_stock_from_variants,
-    _sync_parent_price_from_variants,
-    detect_image_type,
-    cleanup_orphaned_product_image,
-)
-from app.services.order_service import (
-    _restore_order_item_inventory,
-    _refresh_order_status,
-    format_order_response,
-)
-from app.services.cart_service import (
-    get_or_create_cart,
-    build_cart_response,
-)
-from app.services.wishlist_service import (
-    get_or_create_wishlist,
-)
-from app.services.seller_service import (
-    _record_return_event,
-    _return_payload,
-    _serialize_return,
-    _change_replacement_stock,
-    create_seller_notification,
-    log_seller_activity,
-)
-from app.services.homepage_service import (
-    init_homepage_sections,
-    serialize_public_product_model,
-    serialize_category_model,
-    serialize_homepage_section,
-    check_has_unpublished_changes,
+from app.core.search import build_search_clause
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
 )
 from app.db.session import get_db
-from app.core.search import build_search_clause
-from app.models import *
-from app.schemas import *
 from app.integrations.notifications import (
-    send_seller_notification,
+    send_order_cancellation_notification,
+    send_order_delivered_notification,
+    send_order_shipped_notification,
+    send_return_inspection_notification,
+    send_return_status_update_notification,
     send_seller_application_submitted_notification,
     send_support_reply_notification,
-    send_order_shipped_notification,
-    send_order_delivered_notification,
-    send_order_cancellation_notification,
-    send_return_status_update_notification,
-    send_return_inspection_notification,
+)
+from app.models import (
+    CartItem,
+    Category,
+    InventoryAdjustment,
+    Order,
+    OrderItem,
+    Product,
+    ProductReview,
+    ProductVariant,
+    RefundRequest,
+    ReturnPickup,
+    ReturnRequest,
+    ReturnTrackingEvent,
+    SellerApplication,
+    SellerAuditLog,
+    SellerNotification,
+    SellerOffer,
+    SupportQuery,
+    SupportQueryReply,
+    User,
+    WishlistItem,
+)
+from app.schemas import (
+    CategoryResponse,
+    ImageUploadResponse,
+    InventoryAdjustmentCreate,
+    InventoryAdjustmentResponse,
+    MessageResponse,
+    OrderItemFulfillmentUpdate,
+    PickupScheduleUpdate,
+    PickupStatusUpdate,
+    ProductCreate,
+    ProductInquiryReplyItem,
+    ProductResponse,
+    ProductUpdate,
+    ProductVariantCreate,
+    ProductVariantItem,
+    ProductVariantUpdate,
+    RefundStatusUpdate,
+    ReplacementDispatchUpdate,
+    ReturnInspectionUpdate,
+    ReturnStatusUpdate,
+    SellerApplicationCreate,
+    SellerAuditLogItem,
+    SellerAuditLogListResponse,
+    SellerDraftResponse,
+    SellerDraftSave,
+    SellerInquiriesListResponse,
+    SellerInquiryItem,
+    SellerInquiryReplyCreate,
+    SellerNotificationItem,
+    SellerNotificationListResponse,
+    SellerOrderItemResponse,
+    SellerOrdersListResponse,
+    SellerOverviewStatsResponse,
+    SellerRefundResponse,
+    SellerRegisterRequest,
+    SellerRegisterResponse,
+    SellerReturnResponse,
+    SellerReviewReplyRequest,
 )
 from app.search import search_sync
-from app.search import search_service
+from app.services.order_service import (
+    _refresh_order_status,
+    _restore_order_item_inventory,
+)
+from app.services.product_service import (
+    _sync_parent_price_from_variants,
+    _sync_parent_stock_from_variants,
+)
+from app.services.seller_service import (
+    log_seller_activity,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1111,8 +1145,8 @@ def get_seller_overview_stats(
     # 1. Product & Catalog totals
     prod_stats = db.query(
         func.count(Product.id).label("total"),
-        func.count(case((Product.is_active == True, Product.id))).label("active"),
-        func.count(case((Product.is_active == False, Product.id))).label("inactive"),
+        func.count(case((Product.is_active.is_(True), Product.id))).label("active"),
+        func.count(case((Product.is_active.is_(False), Product.id))).label("inactive"),
         func.coalesce(func.sum(Product.stock_quantity), 0).label("total_inv"),
         func.count(case((and_(Product.stock_quantity <= 5, Product.stock_quantity > 0), Product.id))).label("low_stock"),
         func.count(case((Product.stock_quantity == 0, Product.id))).label("out_of_stock"),
@@ -1172,7 +1206,6 @@ def get_seller_overview_stats(
     paid_revenue_all_time = order_stats.paid_revenue if order_stats and order_stats.paid_revenue is not None else Decimal("0.00")
     gross_sales_mtd = order_stats.gross_sales_mtd if order_stats and order_stats.gross_sales_mtd is not None else Decimal("0.00")
     paid_revenue_mtd = order_stats.paid_revenue_mtd if order_stats and order_stats.paid_revenue_mtd is not None else Decimal("0.00")
-    gross_sales = gross_sales_mtd
     paid_revenue = paid_revenue_mtd
 
     # 4. Returns & Refunds
@@ -2178,7 +2211,6 @@ def list_seller_inventory(
     """Retrieve a filtered page of inventory belonging to the authenticated seller."""
     limit = min(max(limit, 1), 10) if isinstance(limit, int) else 10
     page = max(page, 1) if isinstance(page, int) else 1
-    offset = (page - 1) * limit
     query = (
         db.query(Product, Category.name.label("category_name"))
         .join(Category, Product.category_id == Category.id)
@@ -2785,7 +2817,6 @@ def review_return_request(
     order = db.query(Order).filter(Order.id == item.order_id).first()
     buyer = db.query(User).filter(User.id == ret.buyer_id).first()
     product = db.query(Product).filter(Product.id == item.product_id).first()
-    prev_status = ret.status
 
     try:
         if decision.status == "ACCEPTED":
@@ -3926,7 +3957,7 @@ def update_seller_inquiry_reply(
     )
     db.commit()
     db.refresh(reply)
-    return {"message": "Inquiry reply updated successfully", "id": reply.id, "message": reply.message}
+    return {"id": reply.id, "message": reply.message}
 
 
 @router.get("/api/seller/products/{product_id}/variants", response_model=list[ProductVariantItem])
@@ -4577,7 +4608,7 @@ def get_seller_analytics(
 
     # Product Metrics (storefront inventory catalog)
     total_products = db.query(Product).filter(Product.seller_id == s_id).count()
-    active_products = db.query(Product).filter(Product.seller_id == s_id, Product.is_active == True).count()
+    active_products = db.query(Product).filter(Product.seller_id == s_id, Product.is_active.is_(True)).count()
     inactive_products = max(0, total_products - active_products)
     total_inventory = int(db.query(func.coalesce(func.sum(Product.stock_quantity), 0)).filter(Product.seller_id == s_id).scalar() or 0)
     low_stock_products = db.query(Product).filter(Product.seller_id == s_id, Product.stock_quantity <= 5, Product.stock_quantity > 0).count()
@@ -4748,12 +4779,12 @@ def get_seller_notifications(
     if isinstance(category, str) and category.strip().upper() != "ALL":
         query = query.filter(func.upper(SellerNotification.category) == category.strip().upper())
     if unread_only is True:
-        query = query.filter(SellerNotification.is_read == False)
+        query = query.filter(SellerNotification.is_read.is_(False))
 
     total = query.count()
     unread_count = (
         db.query(SellerNotification)
-        .filter(SellerNotification.seller_id == seller.seller_id, SellerNotification.is_read == False)
+        .filter(SellerNotification.seller_id == seller.seller_id, SellerNotification.is_read.is_(False))
         .count()
     )
     items = (
@@ -4823,7 +4854,7 @@ def mark_all_seller_notifications_read(
     """Mark all unread notifications for the seller as read."""
     count = (
         db.query(SellerNotification)
-        .filter(SellerNotification.seller_id == seller.seller_id, SellerNotification.is_read == False)
+        .filter(SellerNotification.seller_id == seller.seller_id, SellerNotification.is_read.is_(False))
         .update({"is_read": True}, synchronize_session=False)
     )
     if count > 0:
@@ -5392,8 +5423,6 @@ def get_seller_customer_insights(
     prior_buyer_ids = set()
     prior_emails = set()
     if start_d and all_customers:
-        b_ids = [c["buyer_id"] for c in all_customers if c.get("buyer_id")]
-        b_emails = [c["customer_email"].strip().lower() for c in all_customers if c.get("customer_email")]
 
         prior_q = (
             db.query(Order.buyer_id, Order.customer_email)
@@ -5576,18 +5605,18 @@ def get_seller_audit_logs(
 # Phase 3: Seller Offers & Promotional Pricing Endpoints
 # =============================================================================
 
-from app.services.offer_service import (
-    format_offer_response,
-    validate_offer_parameters,
-    evaluate_offer_status,
-    get_current_utc_time,
-    ensure_utc,
-)
-from app.schemas.seller_offer import (
+from app.schemas.seller_offer import (  # noqa: E402
     SellerOfferCreate,
-    SellerOfferUpdate,
-    SellerOfferResponse,
     SellerOfferListResponse,
+    SellerOfferResponse,
+    SellerOfferUpdate,
+)
+from app.services.offer_service import (  # noqa: E402
+    ensure_utc,
+    evaluate_offer_status,
+    format_offer_response,
+    get_current_utc_time,
+    validate_offer_parameters,
 )
 
 
@@ -5785,12 +5814,6 @@ def update_seller_offer(
         start_date=proposed_start,
         end_date=proposed_end,
         exclude_offer_id=offer.id,
-    )
-
-    is_material_change = bool(
-        (payload.offer_price is not None and payload.offer_price != offer.offer_price) or
-        (payload.start_date is not None and ensure_utc(payload.start_date) != ensure_utc(offer.start_date)) or
-        (payload.end_date is not None and ensure_utc(payload.end_date) != ensure_utc(offer.end_date))
     )
 
     prev_snapshot = {

@@ -1,15 +1,15 @@
 import os
 import sys
-from datetime import datetime, timezone, timedelta
-from decimal import Decimal
+from datetime import datetime, timedelta, timezone
 
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app import models
-from app.main import get_seller_overview_stats, get_seller_analytics, SellerContext
+from app import models  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import SellerContext, get_seller_analytics, get_seller_overview_stats  # noqa: E402
+
 
 def test_seller_analytics_and_overview_live():
     db = SessionLocal()
@@ -75,4 +75,4 @@ def test_seller_analytics_and_overview_live():
         db.close()
 
 if __name__ == "__main__":
-    run_tests()
+    test_seller_analytics_and_overview_live()

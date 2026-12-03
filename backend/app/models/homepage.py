@@ -2,17 +2,18 @@
 
 from sqlalchemy import (
     Column,
-    Integer,
-    String,
-    Numeric,
     DateTime,
     ForeignKey,
-    UniqueConstraint,
     Index,
+    Integer,
+    Numeric,
+    String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

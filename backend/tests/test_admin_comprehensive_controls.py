@@ -17,10 +17,11 @@ Verifies:
    - GET /api/admin/audit-logs reflects performed actions.
 """
 
-from decimal import Decimal
 import os
 import sys
 import uuid
+from decimal import Decimal
+
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
@@ -31,35 +32,35 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.security import hash_password
-from app.db.session import Base
-from app.models.user import User
-from app.models.product import Category, Product, ProductVariant, ProductReview, InventoryAdjustment
-from app.models.admin import AdminAuditLog, PlatformSetting
-from app.api.routes.admin import (
-    update_admin_user_account_status,
-    update_admin_user_profile,
-    delete_admin_user,
+from app.api.routes.admin import (  # noqa: E402
     adjust_admin_product_inventory,
-    list_admin_inventory_adjustments,
     create_admin_product_variant,
-    list_admin_product_variants,
-    update_admin_product_variant,
     delete_admin_product_variant,
+    delete_admin_user,
+    get_admin_audit_logs,
+    get_admin_platform_settings,
+    list_admin_inventory_adjustments,
+    list_admin_product_variants,
     list_admin_reviews,
     moderate_admin_review,
-    get_admin_platform_settings,
     update_admin_platform_setting,
-    get_admin_audit_logs,
+    update_admin_product_variant,
+    update_admin_user_account_status,
+    update_admin_user_profile,
 )
-from app.schemas.base import (
+from app.core.security import hash_password  # noqa: E402
+from app.db.session import Base  # noqa: E402
+from app.models.admin import PlatformSetting  # noqa: E402
+from app.models.product import Category, Product, ProductReview  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.schemas.base import (  # noqa: E402
     AdminAccountStatusUpdate,
-    AdminUserUpdatePayload,
     AdminInventoryAdjustRequest,
+    AdminReviewModerationPayload,
+    AdminUserUpdatePayload,
+    PlatformSettingUpdate,
     ProductVariantCreate,
     ProductVariantUpdate,
-    AdminReviewModerationPayload,
-    PlatformSettingUpdate,
 )
 
 
@@ -449,5 +450,5 @@ def test_platform_settings_and_audit_trail(admin_system_data):
         db=db,
     )
     assert audit_data["total"] > 0
-    actions = [l["action"] for l in audit_data["logs"]]
+    actions = [log_entry["action"] for log_entry in audit_data["logs"]]
     assert "UPDATE_SETTING" in actions

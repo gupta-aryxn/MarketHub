@@ -11,7 +11,7 @@ import logging
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Dict, Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, field_validator

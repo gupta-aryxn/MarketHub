@@ -9,23 +9,23 @@ Provides:
 
 from __future__ import annotations
 
-from collections import defaultdict
 import logging
 import os
 import re
+from collections import defaultdict
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import case, func
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.order import OrderItem
 from app.models.product import Product, ProductEmbedding
 from app.models.user import SellerApplication
 from app.schemas.base import PublicProductItem
-from app.services.homepage_service import serialize_public_product_model
 from app.search.embeddings import cosine_similarity
 from app.search.product_visibility import public_product_filters
+from app.services.homepage_service import serialize_public_product_model
 
 logger = logging.getLogger("markethub.similarity.service")
 

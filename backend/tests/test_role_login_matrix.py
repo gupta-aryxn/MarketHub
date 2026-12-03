@@ -14,13 +14,11 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from app.core.auth import hash_password
-from app.db.session import Base, get_db
-from app.main import login
-from app.main import app
-from app.models import AdminAuditLog, SellerApplication, User
-from app.schemas import UserLogin
-
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app, login  # noqa: E402
+from app.models import AdminAuditLog, SellerApplication, User  # noqa: E402
+from app.schemas import UserLogin  # noqa: E402
 
 PASSWORD = "SecurePassword123!"
 TEST_ACCOUNTS = (

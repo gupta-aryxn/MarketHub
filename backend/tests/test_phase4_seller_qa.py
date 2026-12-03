@@ -10,40 +10,39 @@
 9. Seller Audit History (activity logging, category filtering, immutable records)
 """
 
-import sys
 import os
+import sys
 from datetime import datetime, timedelta
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi import HTTPException
 
 # Ensure backend directory is in path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductReview
-from app.models.order import Order, OrderItem
-from app.models.wishlist import Wishlist, WishlistItem
-from app.models.cart import Cart, CartItem
-from app.models.support import SupportQuery
-from app.models.seller import SellerNotification, SellerAuditLog
-from app.schemas.base import DirectBuyItem, CheckoutSummaryRequest
+from app.api.routes.checkout import get_checkout_summary
 from app.api.routes.seller import (
     SellerContext,
-    get_seller_notifications,
-    mark_seller_notification_read,
-    mark_all_seller_notifications_read,
     get_inventory_forecast,
-    get_product_profitability,
     get_product_demand_insights,
-    get_shipping_performance_analytics,
-    get_seller_customer_insights,
+    get_product_profitability,
     get_seller_audit_logs,
+    get_seller_customer_insights,
+    get_seller_notifications,
+    get_shipping_performance_analytics,
+    mark_all_seller_notifications_read,
+    mark_seller_notification_read,
 )
-from app.api.routes.checkout import get_checkout_summary
+from app.db.session import Base
+from app.models.cart import Cart, CartItem
+from app.models.order import Order, OrderItem
+from app.models.product import Category, Product, ProductReview
+from app.models.support import SupportQuery
+from app.models.user import SellerApplication, User
+from app.models.wishlist import Wishlist, WishlistItem
+from app.schemas.base import CheckoutSummaryRequest, DirectBuyItem
 from app.services.seller_service import create_seller_notification, log_seller_activity
 
 
@@ -324,7 +323,7 @@ def test_seller_notification_flow(db, setup_test_data):
         message="Order #1001 containing 1 item has been placed.",
         link="/seller?tab=orders",
     )
-    notif2 = create_seller_notification(
+    create_seller_notification(
         db=db,
         seller_id=ctx_alpha.seller_id,
         category="STOCK",

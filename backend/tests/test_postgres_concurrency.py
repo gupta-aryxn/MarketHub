@@ -8,27 +8,27 @@ Uses actual PostgreSQL 17 database cluster on port 5433 to rigorously test:
 """
 
 import os
-import time
 import subprocess
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from fastapi import HTTPException
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
-from app.models.order import Order, OrderItem
-from app.schemas.base import OrderCreateRequest, DirectBuyItem
 from app.api.routes.orders import create_customer_order
-from app.services.product_service import _sync_parent_stock_from_variants
+from app.db.session import Base
+from app.models.order import Order
+from app.models.product import Category, Product, ProductVariant, SearchSyncOutbox
+from app.models.user import SellerApplication, User
+from app.schemas.base import DirectBuyItem, OrderCreateRequest
 from app.services.order_service import _restore_order_item_inventory
+from app.services.product_service import _sync_parent_stock_from_variants
 from app.workers.search_sync_worker import SearchSyncWorker
-from datetime import datetime, timezone, timedelta
-import uuid
 
 PG_PORT = 5433
 PG_DATA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pgdata"))
@@ -57,7 +57,7 @@ def pg_server():
             _, err = proc.communicate()
             raise RuntimeError(f"PostgreSQL exited prematurely: {err.decode('utf-8', errors='ignore')}")
         try:
-            with psycopg.connect(raw_conn_url, connect_timeout=2) as conn:
+            with psycopg.connect(raw_conn_url, connect_timeout=2):
                 connected = True
                 break
         except Exception:

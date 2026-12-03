@@ -9,21 +9,18 @@ Validates:
 6. Admin users listing returns accurate account_status field for each user.
 """
 
-from datetime import datetime, timezone, timedelta
-from fastapi.testclient import TestClient
+from datetime import datetime, timedelta, timezone
+
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.security import hash_password, create_access_token
+from app.core.security import create_access_token, hash_password
 from app.db.session import Base, get_db
-from app.models.user import User, SellerApplication, RevokedToken
-from app.models.product import Category, Product, ProductVariant
-from app.models.order import Order, OrderItem
-from app.models.cart import Cart
-from app.models.wishlist import Wishlist
 from app.main import app
+from app.models.user import SellerApplication, User
 
 PASSWORD = "SecurePassword123!"
 
@@ -265,9 +262,11 @@ def test_session_revocation_does_not_revoke_newly_issued_tokens(test_db, client)
     test_db.add(user)
     test_db.commit()
 
-    import jwt
     import uuid
-    from app.core.config import JWT_SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+
+    import jwt
+
+    from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, JWT_SECRET_KEY
 
     now = datetime.now(timezone.utc)
     # 1. Old token issued 10 seconds ago

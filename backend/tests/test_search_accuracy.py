@@ -17,45 +17,33 @@ Verifies:
    - Precise '#' prefix handling as explicit visible ID / reference search.
 """
 
-import sys
 import os
-import pytest
-from datetime import datetime, timezone
+import sys
 from decimal import Decimal
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductReview
-from app.models.order import Order, OrderItem, ReturnRequest, RefundRequest
-from app.models.support import SupportQuery
-from app.models.admin import AdminAuditLog
-from app.models.seller import SellerAuditLog
-from app.core.dependencies import SellerContext
 from app.api.routes.admin import (
-    list_admin_users,
-    list_seller_applications,
-    list_admin_products,
     get_admin_support_queries,
     list_admin_orders,
-    list_admin_returns,
-    list_admin_refunds,
-    list_admin_reviews,
-    get_admin_audit_logs,
+    list_admin_products,
+    list_seller_applications,
 )
 from app.api.routes.seller import (
-    list_seller_products,
-    list_seller_inventory,
     list_seller_orders,
-    get_seller_inquiries,
-    get_seller_reviews,
-    get_inventory_forecast,
-    get_seller_audit_logs,
+    list_seller_products,
 )
+from app.core.dependencies import SellerContext
+from app.db.session import Base
+from app.models.order import Order, OrderItem
+from app.models.product import Category, Product
+from app.models.support import SupportQuery
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

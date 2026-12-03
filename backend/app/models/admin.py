@@ -1,15 +1,16 @@
 """Administrative audit logs and platform settings database models."""
 
 from sqlalchemy import (
+    JSON,
     Column,
+    DateTime,
+    ForeignKey,
     Integer,
     String,
     Text,
-    DateTime,
-    ForeignKey,
     func,
-    JSON,
 )
+
 from app.db.session import Base
 
 

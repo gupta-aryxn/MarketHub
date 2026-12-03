@@ -21,7 +21,7 @@ import secrets
 import sys
 import time
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,26 +31,25 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app.integrations.email_templates import (
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.integrations.email_templates import (  # noqa: E402
     build_order_delivered_email,
     build_password_reset_email,
     build_seller_application_submitted_email,
     build_support_query_acknowledgment_email,
 )
-from app.main import app
-from app.models import PasswordResetToken, SellerApplication, SupportQuery, User
-from app.integrations.notifications import (
+from app.integrations.notifications import (  # noqa: E402
     send_order_delivered_notification,
     send_order_delivered_notification_async,
     send_password_reset_notification,
-    send_password_reset_notification_async,
     send_seller_application_submitted_notification,
     send_seller_application_submitted_notification_async,
     send_support_query_acknowledgment_notification,
     send_support_query_acknowledgment_notification_async,
 )
-from app.core.auth import create_access_token, hash_password, verify_password
+from app.main import app  # noqa: E402
+from app.models import PasswordResetToken, User  # noqa: E402
 
 client = TestClient(app)
 

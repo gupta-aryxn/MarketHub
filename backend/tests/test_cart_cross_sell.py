@@ -10,7 +10,7 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from app.api.routes.cart import _extract_product_head_nouns
+from app.api.routes.cart import _extract_product_head_nouns  # noqa: E402
 
 
 class TestCartCrossSellQuality(unittest.TestCase):

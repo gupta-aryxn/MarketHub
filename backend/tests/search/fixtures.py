@@ -21,10 +21,10 @@ _BACKEND_DIR = os.path.abspath(os.path.join(_CURRENT_DIR, "..", ".."))
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from app.search.meilisearch_client import (
-    get_meilisearch_client,
-    configure_products_index,
+from app.search.meilisearch_client import (  # noqa: E402
     EXPECTED_PRIMARY_KEY,
+    configure_products_index,
+    get_meilisearch_client,
 )
 
 logger = logging.getLogger("markethub.test_fixtures")

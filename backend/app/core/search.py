@@ -17,8 +17,9 @@ Rules:
    - Standard case-insensitive substring search on text columns and string code columns.
 """
 
-from typing import Sequence, Any
-from sqlalchemy import or_, cast, String
+from typing import Any, Sequence
+
+from sqlalchemy import String, cast, or_
 
 
 def build_search_clause(

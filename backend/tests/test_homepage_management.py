@@ -16,24 +16,23 @@ Verifies:
 
 import os
 import sys
-import pytest
 from datetime import datetime, timezone
-from starlette.requests import Request
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
+from starlette.requests import Request
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.db.session import Base, get_db
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant
-from app.models.seller_offer import SellerOffer
-from app.models.admin import AdminAuditLog
-from app.models.homepage import HomepageRankingsCache
-from app.api.routes.homepage import get_public_homepage, admin_refresh_homepage_rankings
+from app.api.routes.homepage import admin_refresh_homepage_rankings, get_public_homepage
+from app.db.session import Base
 from app.main import app
+from app.models.admin import AdminAuditLog
+from app.models.product import Category, Product
+from app.models.seller_offer import SellerOffer
+from app.models.user import SellerApplication, User
 
 
 def mock_request(method="POST", path="/api/admin/homepage/rankings/refresh") -> Request:
@@ -200,7 +199,7 @@ def test_deals_batch_loading_and_ineligible_product_exclusion(db_session):
     """Verify that deals are batch-loaded without N+1 queries and unapproved or inactive products are excluded."""
     from datetime import timedelta
     from decimal import Decimal
-    from app.models.seller_offer import SellerOffer
+
     from app.services.homepage_service import get_automatic_homepage_sections
 
     seller = db_session.query(User).filter(User.role == "SELLER").first()

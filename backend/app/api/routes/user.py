@@ -1,40 +1,38 @@
 """User Profile, Account Settings, Preferences, and Security Management routes."""
 
+import logging
 import os
 import re
 import secrets
-import logging
-from datetime import datetime, timezone, timedelta, date
-from typing import Optional
+from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import func
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_
 from starlette.requests import Request
 
-from app.core.config import *
-from app.core.security import hash_password, verify_password, revoke_token
 from app.core.dependencies import get_current_user, get_db, rate_limit_auth, security
-from app.models.user import User, UserAddress, VerificationCode, SellerApplication
+from app.core.security import hash_password, revoke_token, verify_password
+from app.integrations.notifications import send_verification_code_notification
+from app.models.cart import CartItem
 from app.models.order import Order, OrderItem, ReturnRequest
-from app.models.cart import Cart, CartItem
-from app.models.wishlist import Wishlist, WishlistItem
+from app.models.user import SellerApplication, User, UserAddress, VerificationCode
+from app.models.wishlist import WishlistItem
 from app.schemas.auth import (
-    UserResponse,
-    UserProfileUpdate,
-    EmailUpdateRequest,
-    EmailUpdateVerify,
-    PhoneUpdateRequest,
-    PhoneUpdateVerify,
-    ChangePasswordRequest,
-    NotificationPreferencesUpdate,
-    NotificationPreferencesResponse,
     AccountDeletePrecheckResponse,
     AccountDeleteRequest,
+    ChangePasswordRequest,
+    EmailUpdateRequest,
+    EmailUpdateVerify,
     MessageResponse,
+    NotificationPreferencesResponse,
+    NotificationPreferencesUpdate,
+    PhoneUpdateRequest,
+    PhoneUpdateVerify,
+    UserProfileUpdate,
+    UserResponse,
 )
-from app.integrations.notifications import send_verification_code_notification
 
 logger = logging.getLogger(__name__)
 
@@ -306,7 +304,7 @@ def request_email_update(
     db.query(VerificationCode).filter(
         VerificationCode.user_id == current_user.id,
         VerificationCode.verification_type == "EMAIL_UPDATE",
-        VerificationCode.used_at == None,
+        VerificationCode.used_at.is_(None),
     ).update({"used_at": now})
 
     # Generate 6-digit numeric OTP
@@ -354,7 +352,7 @@ def verify_email_update(
             VerificationCode.target == clean_email,
             VerificationCode.verification_type == "EMAIL_UPDATE",
             VerificationCode.code == clean_code,
-            VerificationCode.used_at == None,
+            VerificationCode.used_at.is_(None),
         )
         .order_by(VerificationCode.id.desc())
         .first()
@@ -415,7 +413,7 @@ def request_phone_update(
     db.query(VerificationCode).filter(
         VerificationCode.user_id == current_user.id,
         VerificationCode.verification_type == "PHONE_UPDATE",
-        VerificationCode.used_at == None,
+        VerificationCode.used_at.is_(None),
     ).update({"used_at": now})
 
     # Generate 6-digit numeric OTP
@@ -455,7 +453,7 @@ def verify_phone_update(
             VerificationCode.target == raw_phone,
             VerificationCode.verification_type == "PHONE_UPDATE",
             VerificationCode.code == clean_code,
-            VerificationCode.used_at == None,
+            VerificationCode.used_at.is_(None),
         )
         .order_by(VerificationCode.id.desc())
         .first()

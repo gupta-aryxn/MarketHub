@@ -26,27 +26,20 @@ from decimal import Decimal
 from typing import Any, Protocol
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, and_, desc, asc, func
+from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session, selectinload
-from meilisearch.errors import (
-    MeilisearchApiError,
-    MeilisearchCommunicationError,
-    MeilisearchError,
-    MeilisearchTimeoutError,
-)
 
-from app.search.meilisearch_client import get_products_index, MEILI_HOST
-from app.models import Product, Category, User, SellerApplication, ProductEmbedding
+from app.models import Category, Product, ProductEmbedding, SellerApplication
 from app.schemas import PublicProductItem, SearchProductsResponse
-from app.search.query_understanding import analyze_query, QueryAnalysis
-from app.search.taxonomy import derive_meilisearch_synonyms
 from app.search.embeddings import (
+    BaseEmbeddingProvider,
     cosine_similarity,
     get_embedding_provider,
-    BaseEmbeddingProvider,
-    EmbeddingProviderError,
 )
-from app.search.product_visibility import public_product_filters, effective_product_stock
+from app.search.meilisearch_client import MEILI_HOST, get_products_index
+from app.search.product_visibility import effective_product_stock, public_product_filters
+from app.search.query_understanding import QueryAnalysis, analyze_query
+from app.search.taxonomy import derive_meilisearch_synonyms
 
 _TAXONOMY_SYNONYMS: dict[str, list[str]] = derive_meilisearch_synonyms()
 

@@ -36,18 +36,17 @@ _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 if _CURRENT_DIR not in sys.path:
     sys.path.insert(0, _CURRENT_DIR)
 
-from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
-from app.db.session import SessionLocal
-from app.models import SearchSyncOutbox, Product
-from app.search.meilisearch_client import (
+from app.db.session import SessionLocal  # noqa: E402
+from app.models import Product, SearchSyncOutbox  # noqa: E402
+from app.search.meilisearch_client import (  # noqa: E402
+    EXPECTED_PRIMARY_KEY,
     get_meilisearch_client,
     get_products_index,
-    EXPECTED_PRIMARY_KEY,
-    MEILI_INDEX,
 )
-from app.search.product_document import build_product_document, build_product_documents
+from app.search.product_document import build_product_document, build_product_documents  # noqa: E402
 
 logger = logging.getLogger("markethub.search_sync_worker")
 

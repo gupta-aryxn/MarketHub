@@ -23,11 +23,11 @@ Covers:
    - Seller 1 cannot see or aggregate Seller 2's orders, returns, reviews, or overview stats
 """
 
-from datetime import datetime, timezone
-from decimal import Decimal
 import os
 import sys
 import uuid
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -38,10 +38,10 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import Base, get_db
-from app.main import app
-from app import models
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
 
 client = TestClient(app)
 
@@ -327,6 +327,7 @@ def test_seller_orders_server_pagination_and_sorting(phase1_env):
     env = phase1_env
     db = env["db"]
     s1 = env["seller1"]
+    buyer = env["buyer"]
     cat = env["category"]
 
     prod = models.Product(
@@ -425,6 +426,7 @@ def test_seller_orders_search_capabilities(phase1_env):
     env = phase1_env
     db = env["db"]
     s1 = env["seller1"]
+    buyer = env["buyer"]
     cat = env["category"]
 
     prod_audio = models.Product(
@@ -590,7 +592,6 @@ def test_seller_reviews_server_pagination_and_filtering(phase1_env):
     env = phase1_env
     db = env["db"]
     s1 = env["seller1"]
-    buyer = env["buyer"]
     cat = env["category"]
 
     prod = models.Product(

@@ -4,8 +4,18 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal, Annotated, Any
-from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator, model_validator, PlainSerializer, ConfigDict
+from typing import Annotated, Any, Literal
+
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    field_validator,
+    model_validator,
+)
 
 # Monetary type: maintains Decimal in backend logic, serializes to float with 2 decimal places for JSON API compatibility
 Money = Annotated[

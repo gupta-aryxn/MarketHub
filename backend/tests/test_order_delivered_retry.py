@@ -1,30 +1,29 @@
-import pytest
-from unittest.mock import patch
-from decimal import Decimal
+import os
+import sys
 from datetime import datetime, timezone
+from decimal import Decimal
+from unittest.mock import patch
+
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import sys
-import os
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import Base
-from app import models
-from app.models.user import User
-from app.models.order import Order, OrderItem
-from app.models.product import Product, Category
-from app.models.admin import AdminAuditLog
-from app.api.routes.admin import (
+from app.api.routes.admin import (  # noqa: E402
     retry_order_delivered_notification,
     retry_order_shipped_notification,
 )
-from app.integrations.email_templates import build_order_delivered_email
-
+from app.db.session import Base  # noqa: E402
+from app.integrations.email_templates import build_order_delivered_email  # noqa: E402
+from app.models.admin import AdminAuditLog  # noqa: E402
+from app.models.order import Order, OrderItem  # noqa: E402
+from app.models.product import Category, Product  # noqa: E402
+from app.models.user import User  # noqa: E402
 
 engine = create_engine(
     "sqlite:///:memory:",

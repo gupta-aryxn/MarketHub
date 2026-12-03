@@ -16,7 +16,6 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import logging
-import math
 import os
 import sys
 import time
@@ -28,51 +27,42 @@ _BACKEND_DIR = os.path.abspath(os.path.join(_CURRENT_DIR, "..", ".."))
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-import meilisearch
-from meilisearch.errors import (
+import meilisearch  # noqa: E402
+from meilisearch.errors import (  # noqa: E402
     MeilisearchApiError,
     MeilisearchCommunicationError,
     MeilisearchError,
     MeilisearchTimeoutError,
 )
 
-from app.search.meilisearch_client import (
-    get_meilisearch_client,
-    reset_meilisearch_client,
-    check_meilisearch_health,
-    configure_products_index,
-    _normalize_typo_tolerance,
-    _normalize_synonyms,
+from app.db.session import SessionLocal  # noqa: E402
+from app.search.embeddings import cosine_similarity, get_embedding_provider  # noqa: E402
+from app.search.meilisearch_client import (  # noqa: E402
+    EXPECTED_PRIMARY_KEY,
+    FILTERABLE_ATTRIBUTES,
     MEILI_HOST,
     MEILI_MASTER_KEY,
-    EXPECTED_PRIMARY_KEY,
     SEARCHABLE_ATTRIBUTES,
-    FILTERABLE_ATTRIBUTES,
     SORTABLE_ATTRIBUTES,
-    RANKING_RULES,
-    TYPO_TOLERANCE_SETTINGS,
-    PRODUCT_SYNONYMS,
+    _normalize_typo_tolerance,
+    configure_products_index,
+    get_meilisearch_client,
+    reset_meilisearch_client,
 )
-from app.db.session import SessionLocal
-from app.search.query_understanding import analyze_query
-from app.search.embeddings import cosine_similarity, get_embedding_provider
-from app.search.search_service import (
-    validate_search_parameters,
-    build_meilisearch_filter,
-    build_meilisearch_sort,
-    MeilisearchRetriever,
+from app.search.query_understanding import analyze_query  # noqa: E402
+from app.search.search_service import (  # noqa: E402
+    HybridSearchCoordinator,
     PostgresqlRetriever,
     SemanticVectorRetriever,
-    HybridSearchCoordinator,
-    search_products,
+    validate_search_parameters,
 )
-from tests.search.fixtures import (
-    setup_test_index,
-    teardown_test_index,
+from tests.search.fixtures import (  # noqa: E402
     TEST_INDEX_UID,
     TEST_PRODUCTS,
+    setup_test_index,
+    teardown_test_index,
 )
-from tests.search.scenarios_data import SCENARIOS
+from tests.search.scenarios_data import SCENARIOS  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("markethub.test_200_runner")

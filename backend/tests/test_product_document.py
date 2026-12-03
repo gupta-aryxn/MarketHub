@@ -19,6 +19,7 @@ import os
 import sys
 import uuid
 from decimal import Decimal
+
 import pytest
 
 # Ensure backend directory is in sys.path
@@ -26,10 +27,10 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication, Category, Product
-from app.core.auth import hash_password
-from app.search import product_document
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.models import Category, Product, SellerApplication, User  # noqa: E402
+from app.search import product_document  # noqa: E402
 
 
 @pytest.fixture(scope="module")

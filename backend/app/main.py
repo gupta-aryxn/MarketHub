@@ -5,22 +5,18 @@ CORS middleware, static asset mounting, background lifecycle hooks, and mounts
 all domain routers via app.api.router.
 """
 
+import logging
 import os
 import sys
-import logging
 import threading
-import ipaddress
-from functools import wraps
-from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 
 # Load environment configuration
@@ -29,18 +25,12 @@ env_path = os.path.join(BASE_DIR, ".env")
 load_dotenv(dotenv_path=env_path)
 load_dotenv()
 
-from app.core.config import (
-    CORS_ORIGINS,
+from app.api.router import api_router  # noqa: E402
+from app.core.config import (  # noqa: E402
     CORS_ORIGIN_REGEX,
-    RATE_LIMIT_DEFAULT,
-    RATE_LIMIT_LOGIN,
-    RATE_LIMIT_REGISTER,
-    RATE_LIMIT_PUBLIC,
-    TRUSTED_PROXY_CIDRS,
+    CORS_ORIGINS,
 )
-from app.db.session import engine, SessionLocal, Base, get_db
-from app.models.admin import PlatformSetting
-from app.api.router import api_router
+from app.models.admin import PlatformSetting  # noqa: E402
 
 logger = logging.getLogger("markethub")
 
@@ -59,7 +49,7 @@ os.makedirs(PRIVATE_UPLOAD_DIR, exist_ok=True)
 # Rate Limiting & Proxy IP Resolution
 # -----------------------------------------------------------------------------
 
-from app.core.dependencies import get_client_ip, limiter, rate_limit_auth
+from app.core.dependencies import limiter  # noqa: E402
 
 
 def get_seller_reapplication_cooldown_days(db: Session) -> int:
@@ -250,57 +240,59 @@ app.include_router(api_router)
 # Backward-Compatible Re-Exports for Legacy Tests and Direct Invocations
 # -----------------------------------------------------------------------------
 
-from app.schemas import *  # noqa: E402
-from app.integrations.notifications import (  # noqa: E402
-    MAX_NOTIFICATION_RETRIES,
-    get_smtp_config,
-    send_seller_notification,
-    send_support_reply_notification,
-    send_welcome_notification,
-    send_order_confirmation_notification,
-    send_seller_order_notification,
-    send_order_cancellation_notification,
-    send_order_shipped_notification,
-    send_return_requested_notification,
-    send_return_status_update_notification,
-    send_return_inspection_notification,
-    send_refund_status_notification,
-)
-from app.api.routes.auth import signup, login, logout, get_me  # noqa: E402
-from app.api.routes.orders import (  # noqa: E402
-    create_customer_order,
-    cancel_buyer_order,
-    submit_order_item_return,
-    get_order_detail,
-    list_buyer_orders,
-    get_return_evidence,
-)
-from app.api.routes.seller import (  # noqa: E402
-    get_seller_overview_stats,
-    get_seller_analytics,
-    update_order_fulfillment,
-    review_return_request,
-    inspect_returned_item,
-    SellerContext,
-)
-from app.api.routes.admin import (  # noqa: E402
-    review_seller_application,
+from app.api.routes.admin import (  # noqa: E402, F401
     create_admin_support_query_reply,
-    retry_seller_application_notification,
-    retry_support_query_reply_notification,
     get_failed_notifications,
-    update_admin_refund_status,
+    retry_order_delivered_notification,
     retry_order_notification,
     retry_order_shipped_notification,
-    retry_order_delivered_notification,
-    retry_return_notification,
     retry_refund_notification,
+    retry_return_notification,
+    retry_seller_application_notification,
+    retry_support_query_reply_notification,
+    review_seller_application,
+    update_admin_refund_status,
 )
-from app.api.routes.products import get_public_product  # noqa: E402
-from app.api.routes.stores import get_public_store_profile  # noqa: E402
-from app.search import search_sync  # noqa: E402
-from app.search import search_service  # noqa: E402
-from app.core.config import RETURN_UPLOAD_DIR, LEGACY_RETURN_UPLOAD_DIR  # noqa: E402
-from app.services.order_service import format_order_response  # noqa: E402
-from app.core.dependencies import _get_sellable_product  # noqa: E402
-from app.api.routes.cart import sync_guest_cart  # noqa: E402
+from app.api.routes.auth import get_me, login, logout, signup  # noqa: E402, F401
+from app.api.routes.cart import sync_guest_cart  # noqa: E402, F401
+from app.api.routes.orders import (  # noqa: E402, F401
+    cancel_buyer_order,
+    create_customer_order,
+    get_order_detail,
+    get_return_evidence,
+    list_buyer_orders,
+    submit_order_item_return,
+)
+from app.api.routes.products import get_public_product  # noqa: E402, F401
+from app.api.routes.seller import (  # noqa: E402, F401
+    SellerContext,
+    get_seller_analytics,
+    get_seller_overview_stats,
+    inspect_returned_item,
+    review_return_request,
+    update_order_fulfillment,
+)
+from app.api.routes.stores import get_public_store_profile  # noqa: E402, F401
+from app.core.config import LEGACY_RETURN_UPLOAD_DIR, RETURN_UPLOAD_DIR  # noqa: E402, F401
+from app.core.dependencies import _get_sellable_product  # noqa: E402, F401
+from app.integrations.notifications import (  # noqa: E402, F401
+    MAX_NOTIFICATION_RETRIES,
+    get_smtp_config,
+    send_order_cancellation_notification,
+    send_order_confirmation_notification,
+    send_order_shipped_notification,
+    send_refund_status_notification,
+    send_return_inspection_notification,
+    send_return_requested_notification,
+    send_return_status_update_notification,
+    send_seller_notification,
+    send_seller_order_notification,
+    send_support_reply_notification,
+    send_welcome_notification,
+)
+from app.schemas import *  # noqa: E402, F403
+from app.search import (  # noqa: E402
+    search_service,  # noqa: E402, F401
+    search_sync,  # noqa: E402, F401
+)
+from app.services.order_service import format_order_response  # noqa: E402, F401

@@ -10,6 +10,7 @@ Tests:
 
 import sys
 from pathlib import Path
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -19,28 +20,29 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from app.db.session import Base
-from app.models import (
-    User,
-    SellerApplication,
-    Category,
-    Product,
-    ProductVariant,
-    Order,
-    OrderItem,
-    InventoryAdjustment,
-    SearchSyncOutbox,
-    SellerAuditLog,
-)
-from app.api.routes.seller import (
-    bulk_update_product_prices,
+from app.api.routes.seller import (  # noqa: E402
     BulkPriceUpdatePayload,
-    list_seller_orders,
-    adjust_inventory_stock,
     InventoryAdjustmentCreate,
     SellerContext,
+    adjust_inventory_stock,
+    bulk_update_product_prices,
+    list_seller_orders,
 )
-from app.core.auth import hash_password
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import Base  # noqa: E402
+from app.models import (  # noqa: E402
+    Category,
+    InventoryAdjustment,
+    Order,
+    OrderItem,
+    Product,
+    ProductVariant,
+    SearchSyncOutbox,
+    SellerApplication,
+    SellerAuditLog,
+    User,
+)
+
 
 @pytest.fixture
 def qa_db():

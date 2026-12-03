@@ -11,88 +11,86 @@ Covers:
 8. Audit Log API Filtering (INQUIRY, REVIEW, PROFILE, RETURN, ORDER, PRODUCT, INVENTORY) & Pagination (limit=10)
 """
 
-import sys
 import os
-import pytest
-from datetime import datetime, timezone, timedelta
+import sys
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from app.api.routes.seller import (
+    SellerContext,
+    adjust_inventory_stock,
+    create_product_variant,
+    create_seller_offer,
+    create_seller_product,
+    delete_product_variant,
+    delete_seller_offer,
+    delete_seller_product,
+    delete_seller_review_reply,
+    get_seller_audit_logs,
+    inspect_returned_item,
+    mark_all_seller_notifications_read,
+    mark_seller_notification_read,
+    pause_seller_offer,
+    publish_seller_offer,
+    reply_to_seller_inquiry,
+    reply_to_seller_review,
+    resume_seller_offer,
+    review_refund_request,
+    review_return_request,
+    schedule_return_pickup,
+    update_order_fulfillment,
+    update_product_variant,
+    update_return_pickup_status,
+    update_seller_inquiry_reply,
+    update_seller_inquiry_status,
+    update_seller_offer,
+    update_seller_product,
+    update_seller_profile,
+    update_seller_store,
+)
+from app.api.routes.support import submit_support_query
+from app.api.routes.user import (
+    change_password,
+    update_notification_preferences,
+    update_user_profile,
+)
 from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductReview, ProductVariant, InventoryAdjustment
-from app.models.order import Order, OrderItem, ReturnRequest, ReturnPickup, RefundRequest
-from app.models.support import SupportQuery, SupportQueryReply
-from app.models.seller import SellerAuditLog
+from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
+from app.models.product import Category, Product, ProductReview
+from app.models.seller import SellerAuditLog, SellerNotification
+from app.models.support import SupportQuery
+from app.models.user import SellerApplication, User
 from app.schemas.base import (
+    ChangePasswordRequest,
+    InventoryAdjustmentCreate,
+    NotificationPreferencesUpdate,
+    OrderItemFulfillmentUpdate,
+    PickupScheduleUpdate,
+    PickupStatusUpdate,
     ProductCreate,
     ProductUpdate,
     ProductVariantCreate,
     ProductVariantUpdate,
-    InventoryAdjustmentCreate,
-    OrderItemFulfillmentUpdate,
-    ReturnStatusUpdate,
-    PickupScheduleUpdate,
-    PickupStatusUpdate,
-    ReturnInspectionUpdate,
-    ReplacementDispatchUpdate,
     RefundStatusUpdate,
-    SellerReviewReplyRequest,
-    SellerInquiryReplyCreate,
+    ReturnInspectionUpdate,
+    ReturnStatusUpdate,
     SellerApplicationCreate,
-    NotificationPreferencesUpdate,
-    UserProfileUpdate,
-    ChangePasswordRequest,
+    SellerInquiryReplyCreate,
+    SellerReviewReplyRequest,
     SupportQueryCreate,
+    UserProfileUpdate,
 )
 from app.schemas.seller_offer import (
     SellerOfferCreate,
     SellerOfferUpdate,
 )
-from app.models.seller import SellerNotification
-from app.api.routes.seller import (
-    SellerContext,
-    create_seller_product,
-    update_seller_product,
-    delete_seller_product,
-    create_product_variant,
-    update_product_variant,
-    delete_product_variant,
-    adjust_inventory_stock,
-    update_order_fulfillment,
-    review_return_request,
-    schedule_return_pickup,
-    update_return_pickup_status,
-    inspect_returned_item,
-    dispatch_replacement,
-    review_refund_request,
-    reply_to_seller_review,
-    delete_seller_review_reply,
-    reply_to_seller_inquiry,
-    update_seller_inquiry_status,
-    update_seller_inquiry_reply,
-    update_seller_store,
-    update_seller_profile,
-    get_seller_audit_logs,
-    create_seller_offer,
-    update_seller_offer,
-    publish_seller_offer,
-    pause_seller_offer,
-    resume_seller_offer,
-    delete_seller_offer,
-    mark_seller_notification_read,
-    mark_all_seller_notifications_read,
-)
-from app.api.routes.user import (
-    update_notification_preferences,
-    update_user_profile,
-    change_password,
-)
-from app.api.routes.support import submit_support_query
 from app.services.seller_service import log_seller_activity
 
 
@@ -1009,6 +1007,7 @@ def test_seller_account_preferences_and_security_audit_logging(db, setup_seller_
 
 def test_seller_support_ticket_audit_logging(db, setup_seller_data):
     from fastapi.security import HTTPAuthorizationCredentials
+
     from app.core.security import create_access_token
 
     seller_user = setup_seller_data["seller_user"]

@@ -1,8 +1,10 @@
 """Shopping cart business logic and helper functions."""
 
 from decimal import Decimal
+
 from sqlalchemy.orm import Session
-from app.models.cart import Cart, CartItem
+
+from app.models.cart import Cart
 from app.models.product import Product, ProductVariant
 from app.models.user import SellerApplication, User
 from app.schemas.cart import CartItemDetail, CartResponse

@@ -10,10 +10,10 @@ Verifies:
 7. Date range filtering.
 """
 
-from datetime import datetime, timezone
-from decimal import Decimal
 import os
 import sys
+from datetime import datetime, timezone
+from decimal import Decimal
 
 # Prevent test discovery and execution from launching real background workers
 os.environ.setdefault("ENABLE_EMBEDDED_SEARCH_WORKER", "false")
@@ -30,14 +30,14 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import SessionLocal, Base, get_db
-from app.main import app
-from app import models
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, SessionLocal, get_db  # noqa: E402
+from app.main import app  # noqa: E402
 
 client = TestClient(app)
 

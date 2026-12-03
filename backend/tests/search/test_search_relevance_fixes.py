@@ -10,13 +10,11 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from app.search.query_understanding import analyze_query
-from app.schemas import PublicProductItem, SearchProductsResponse
-from app.search.search_service import (
+from app.schemas import PublicProductItem, SearchProductsResponse  # noqa: E402
+from app.search.query_understanding import analyze_query  # noqa: E402
+from app.search.search_service import (  # noqa: E402
     HybridSearchCoordinator,
     MeilisearchRetriever,
-    PostgresqlRetriever,
-    SemanticVectorRetriever,
 )
 
 

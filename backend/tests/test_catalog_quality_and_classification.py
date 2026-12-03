@@ -9,19 +9,19 @@ Verifies:
 6. Pagination and product counts remain accurate.
 """
 
-import pytest
-from datetime import datetime, timezone
 from decimal import Decimal
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product
-from app.models.order import Order, OrderItem
 from app.api.routes.categories import list_public_categories
 from app.api.routes.products import list_public_products
+from app.db.session import Base
+from app.models.order import Order, OrderItem
+from app.models.product import Category, Product
+from app.models.user import SellerApplication, User
 
 
 @pytest.fixture(scope="module")

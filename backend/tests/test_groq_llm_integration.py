@@ -17,34 +17,27 @@ Covers:
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
+
 import pytest
 import requests
 from pydantic import ValidationError
 
+from app.search.embeddings import OllamaEmbeddingProvider, get_embedding_provider
 from app.services.llm_provider import (
-    BaseLLMProvider,
     GroqLLMProvider,
-    OllamaLLMProvider,
-    LLMProviderManager,
-    LLMProviderError,
-    LLMConfigurationError,
     LLMAuthenticationError,
+    LLMProviderManager,
     LLMTransientError,
-    LLMResponseValidationError,
+    OllamaLLMProvider,
     sanitize_llm_error,
-    get_llm_manager,
-    reset_llm_manager,
 )
 from app.services.trend_ai_service import (
     AITrendAnalysis,
-    OllamaTrendClassifier,
     AITrendClassifier,
+    OllamaTrendClassifier,
     trend_ai_service,
 )
-from app.search.embeddings import get_embedding_provider, OllamaEmbeddingProvider
-
 
 # Sample valid JSON payload returned by LLMs
 SAMPLE_LLM_TREND_JSON = {

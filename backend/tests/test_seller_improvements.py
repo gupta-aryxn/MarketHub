@@ -19,11 +19,11 @@ Verifies:
    - GET /api/seller/overview returns accurate metrics via single aggregated query.
 """
 
-from datetime import datetime, timezone
-from decimal import Decimal
 import os
 import sys
 import uuid
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -34,10 +34,10 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import Base, get_db
-from app.main import app
-from app import models
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
 
 client = TestClient(app)
 

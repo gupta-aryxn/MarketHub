@@ -15,15 +15,15 @@ import os
 import threading
 from typing import Any
 
-from dotenv import load_dotenv
 import meilisearch
+from dotenv import load_dotenv
 from meilisearch.errors import (
     MeilisearchApiError,
     MeilisearchCommunicationError,
-    MeilisearchError,
     MeilisearchTimeoutError,
 )
 from meilisearch.index import Index
+
 from app.search.taxonomy import derive_meilisearch_synonyms
 
 logger = logging.getLogger("markethub.meilisearch")
@@ -516,7 +516,7 @@ def ensure_products_index_initialized(
         # 2. Check if index exists; create fresh if missing
         created_new_index = False
         try:
-            fetched_index = client.get_index(target_uid)
+            client.get_index(target_uid)
         except MeilisearchApiError as exc:
             error_code = getattr(exc, "code", None)
             status_code = getattr(exc, "status_code", None)
@@ -537,7 +537,7 @@ def ensure_products_index_initialized(
                             f"Failed to create fresh Meilisearch index '{target_uid}': {task.error}"
                         )
                 created_new_index = True
-                fetched_index = client.get_index(target_uid)
+                client.get_index(target_uid)
             else:
                 raise
 

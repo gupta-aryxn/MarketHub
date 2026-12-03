@@ -13,16 +13,15 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from app.db.session import Base
-from app.models import User, SellerApplication, PlatformSetting
-from app.schemas import (
-    AdminCategoryCreate,
-    AdminCategoryUpdate,
+from app.db.session import Base  # noqa: E402
+from app.main import get_seller_reapplication_cooldown_days  # noqa: E402
+from app.models import PlatformSetting, User  # noqa: E402
+from app.schemas import (  # noqa: E402
     AdminAccountStatusUpdate,
+    AdminCategoryCreate,
     PlatformSettingResponse,
     PlatformSettingUpdate,
 )
-from app.main import get_seller_reapplication_cooldown_days
 
 
 def test_category_schema_slug_validation():

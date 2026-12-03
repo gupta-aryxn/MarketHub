@@ -19,11 +19,12 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from fastapi.testclient import TestClient
-from app.main import app
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication
-from app.core.auth import create_access_token, hash_password
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import SellerApplication, User  # noqa: E402
 
 client = TestClient(app)
 

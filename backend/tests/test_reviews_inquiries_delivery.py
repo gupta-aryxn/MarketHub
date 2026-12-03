@@ -1,27 +1,27 @@
+
 import pytest
-from datetime import datetime, timezone
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi import HTTPException
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductReview, ProductReviewVote
-from app.models.support import SupportQuery, SupportQueryReply
-from app.schemas.base import ProductDeliveryCheckRequest, ProductReviewCreate
 from app.api.routes.products import (
     check_product_delivery_serviceability,
+    get_product_inquiries,
     get_product_reviews,
     submit_product_review,
     vote_review_helpful,
-    get_product_inquiries,
 )
 from app.api.routes.seller import reply_to_seller_inquiry
+from app.api.routes.support import submit_support_query
 from app.core.dependencies import SellerContext
+from app.db.session import Base
+from app.models.product import Category, Product
+from app.models.user import SellerApplication, User
+from app.schemas.base import ProductDeliveryCheckRequest, ProductReviewCreate
 from app.schemas.seller import SellerInquiryReplyCreate
 from app.schemas.support import SupportQueryCreate
-from app.api.routes.support import submit_support_query
+
 
 @pytest.fixture
 def r_db():
@@ -148,7 +148,6 @@ def test_reviews_lifecycle_and_helpful_voting(r_db, r_setup):
 def test_inquiries_and_seller_replies_sync(r_db, r_setup):
     prod = r_setup["prod"]
     seller = r_setup["seller"]
-    buyer1 = r_setup["buyer1"]
 
     # 1. Buyer submits public product inquiry
     query_resp = submit_support_query(

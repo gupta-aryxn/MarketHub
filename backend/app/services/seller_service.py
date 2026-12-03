@@ -2,11 +2,13 @@
 
 import json
 import logging
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
-from app.models.user import User
-from app.models.product import Product, ProductVariant, InventoryAdjustment
+
 from app.models.order import OrderItem, ReturnRequest, ReturnTrackingEvent
+from app.models.product import InventoryAdjustment, Product, ProductVariant
+from app.models.user import User
 from app.services.product_service import _sync_parent_stock_from_variants
 
 logger = logging.getLogger(__name__)
@@ -208,8 +210,8 @@ def create_seller_notification(
 
 
 def _sanitize_audit_values(obj):
+    from datetime import date, datetime
     from decimal import Decimal
-    from datetime import datetime, date
     if isinstance(obj, dict):
         return {k: _sanitize_audit_values(v) for k, v in obj.items()}
     elif isinstance(obj, list):

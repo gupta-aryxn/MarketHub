@@ -18,23 +18,18 @@ Comprehensive verification for Phase 1 enhancements:
    - Global query facet counts unaffected by pagination limits.
 """
 
-import math
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from app.db.session import SessionLocal
-from app.models import Product, Category, User, SellerApplication, InventoryAdjustment, SearchSyncOutbox
-from app.workers.search_sync_worker import SearchSyncWorker
-from app.search.search_service import search_products, execute_postgresql_fallback_search
-from app.schemas import SearchProductsResponse
+from app.models import Category, InventoryAdjustment, Product, SearchSyncOutbox, SellerApplication, User
 from app.search import search_sync
+from app.search.search_service import execute_postgresql_fallback_search, search_products
+from app.workers.search_sync_worker import SearchSyncWorker
 
 
 @pytest.fixture
@@ -265,8 +260,8 @@ def test_outbox_concurrent_workers_skip_locked(phase1_context):
         db1.refresh(job)
         phase1_context["cleanup"]["outbox_ids"].append(job.id)
 
-        worker1 = SearchSyncWorker(batch_size=10)
-        worker2 = SearchSyncWorker(batch_size=10)
+        SearchSyncWorker(batch_size=10)
+        SearchSyncWorker(batch_size=10)
 
         # Worker 1 claims job within active transaction
         claimed1 = (

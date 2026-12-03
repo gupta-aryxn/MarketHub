@@ -9,61 +9,51 @@ Covers:
 6. Seller-to-PDP Synchronization (name/desc/price/stock/status changes reflect on PDP)
 """
 
-import pytest
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant, ProductReview, ProductReviewVote
-from app.models.seller_offer import SellerOffer
-from app.models.cart import Cart, CartItem
-from app.models.order import Order, OrderItem
-from app.models.support import SupportQuery, SupportQueryReply
-from app.schemas.base import (
-    ProductCreate,
-    ProductUpdate,
-    ProductVariantCreate,
-    ProductVariantUpdate,
-    ProductReviewCreate,
-    ProductReviewUpdate,
-    ProductDeliveryCheckRequest,
-    CartItemAddRequest,
-    OrderCreateRequest,
-    DirectBuyItem,
-)
-from app.api.routes.products import (
-    get_public_product,
-    list_public_products,
-    get_product_reviews,
-    submit_product_review,
-    update_product_review,
-    delete_product_review,
-    vote_review_helpful,
-    check_product_delivery_serviceability,
-    get_product_inquiries,
-)
-from app.api.routes.seller import (
-    SellerContext,
-    create_seller_product,
-    update_seller_product,
-    create_product_variant,
-    update_product_variant,
-)
 from app.api.routes.cart import (
-    get_user_cart,
     add_to_cart,
 )
 from app.api.routes.orders import (
     create_customer_order,
 )
-from app.services.offer_service import (
-    get_effective_pricing,
-    get_active_offer_for_item,
+from app.api.routes.products import (
+    check_product_delivery_serviceability,
+    get_product_inquiries,
+    get_product_reviews,
+    get_public_product,
+    submit_product_review,
+    update_product_review,
+    vote_review_helpful,
+)
+from app.api.routes.seller import (
+    SellerContext,
+    create_product_variant,
+    create_seller_product,
+    update_seller_product,
+)
+from app.db.session import Base
+from app.models.product import Category, Product
+from app.models.seller_offer import SellerOffer
+from app.models.support import SupportQuery, SupportQueryReply
+from app.models.user import SellerApplication, User
+from app.schemas.base import (
+    CartItemAddRequest,
+    DirectBuyItem,
+    OrderCreateRequest,
+    ProductCreate,
+    ProductDeliveryCheckRequest,
+    ProductReviewCreate,
+    ProductReviewUpdate,
+    ProductUpdate,
+    ProductVariantCreate,
 )
 
 

@@ -27,9 +27,9 @@ Verifies:
 
 from __future__ import annotations
 
-import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -39,10 +39,10 @@ from app.models.homepage import HomepageRankingsCache
 from app.models.order import (
     Order,
     OrderItem,
-    ReturnRequest,
-    ReturnPickup,
-    ReturnTrackingEvent,
     RefundRequest,
+    ReturnPickup,
+    ReturnRequest,
+    ReturnTrackingEvent,
 )
 from app.models.product import Category, Product, ProductReview
 from app.models.user import SellerApplication, User
@@ -876,7 +876,6 @@ def test_popular_scoring_and_trending_deduplication(db_session):
     """
     data = _seed_basic_catalog(db_session)
     phone = data["products"]["phone"]
-    shirt = data["products"]["shirt"]
     jeans = data["products"]["jeans"]
     buyers = data["buyers"]
     now = datetime.now(timezone.utc)
@@ -948,7 +947,7 @@ def test_popular_scoring_and_trending_deduplication(db_session):
 
 def test_featured_products_category_diversity_interleaving(db_session):
     """Featured Products must interleave across categories instead of dumping all products of one category."""
-    data = _seed_basic_catalog(db_session)
+    _seed_basic_catalog(db_session)
     now = datetime.now(timezone.utc)
 
     # We have products across Tech, Fashion, Books.
@@ -1015,7 +1014,7 @@ def test_request_time_exclusion_drops_suspended_or_out_of_stock(db_session):
 
 def test_cold_start_fallback_when_cache_empty(db_session):
     """When cache is uninitialized, get_cached_ranking_products generates on-the-fly without crashing."""
-    data = _seed_basic_catalog(db_session)
+    _seed_basic_catalog(db_session)
 
     # Cache table is empty
     assert db_session.query(HomepageRankingsCache).count() == 0
@@ -1029,7 +1028,7 @@ def test_cold_start_fallback_when_cache_empty(db_session):
 
 def test_atomic_versioned_cache_refresh(db_session):
     """refresh_homepage_rankings_cache writes a new version and purges old versions atomically."""
-    data = _seed_basic_catalog(db_session)
+    _seed_basic_catalog(db_session)
     now = datetime.now(timezone.utc)
 
     # First refresh -> version 1

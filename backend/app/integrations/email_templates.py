@@ -471,7 +471,6 @@ def build_seller_order_email(
     clean_shop = html.escape(shop_name.strip() or "Your Store")
     raw_shop = shop_name.strip() or "Your Store"
     raw_order_no = order_number.strip()
-    clean_order_no = html.escape(raw_order_no)
     clean_address = html.escape(shipping_address.strip()).replace("\n", "<br>")
 
     subject = f"New Order Received: #{raw_order_no} — {raw_shop}"

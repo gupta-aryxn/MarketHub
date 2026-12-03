@@ -17,8 +17,9 @@ Phase 1 Verification:
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date
 from decimal import Decimal
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -27,8 +28,6 @@ from app.db.session import Base
 from app.models.product import Category, Product, ProductVariant
 from app.models.user import SellerApplication, User
 from app.services.trend_intelligence_service import (
-    ActiveContextEvaluation,
-    AggregatedMatchedProduct,
     ContextPhase,
     ContextType,
     MatchedProduct,
@@ -36,7 +35,6 @@ from app.services.trend_intelligence_service import (
     TrendContext,
     TrendIntelligenceService,
     TrendTheme,
-    trend_intelligence_service,
 )
 
 

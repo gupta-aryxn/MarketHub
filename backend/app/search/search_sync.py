@@ -23,20 +23,18 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy.orm import Session
 from meilisearch.errors import (
-    MeilisearchApiError,
     MeilisearchCommunicationError,
     MeilisearchError,
-    MeilisearchTimeoutError,
 )
+from sqlalchemy.orm import Session
 
-from app.search.meilisearch_client import get_products_index, get_meilisearch_client
+from app.models import Product, SearchSyncOutbox
+from app.search.meilisearch_client import get_meilisearch_client, get_products_index
 from app.search.product_document import (
     build_product_document,
     build_product_documents,
 )
-from app.models import Product, SearchSyncOutbox
 
 logger = logging.getLogger("markethub.search_sync")
 

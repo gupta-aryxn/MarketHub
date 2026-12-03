@@ -1,66 +1,67 @@
 """Database models package re-exporting all declarative models."""
 
 from sqlalchemy import func
+
 from app.db.session import Base
-from app.models.user import (
-    User,
-    SellerApplication,
-    RevokedToken,
-    PasswordResetToken,
-    VerificationCode,
-    UserAddress,
-)
-from app.models.product import (
-    Category,
-    Product,
-    ProductVariant,
-    ProductReview,
-    ProductReviewVote,
-    InventoryAdjustment,
-    ProductEmbedding,
-    SearchSyncOutbox,
-    ProductEnrichmentDraft,
-)
-from app.models.order import (
-    Order,
-    OrderItem,
-    ReturnRequest,
-    ReturnPickup,
-    ReturnTrackingEvent,
-    RefundRequest,
+from app.models.admin import (
+    AdminAuditLog,
+    PlatformSetting,
 )
 from app.models.cart import (
     Cart,
     CartItem,
 )
-from app.models.wishlist import (
-    Wishlist,
-    WishlistItem,
+from app.models.demand_telemetry import (
+    ProductDemandEvent,
+    SearchDemandEvent,
 )
 from app.models.homepage import (
     HomepageRankingsCache,
+)
+from app.models.order import (
+    Order,
+    OrderItem,
+    RefundRequest,
+    ReturnPickup,
+    ReturnRequest,
+    ReturnTrackingEvent,
+)
+from app.models.product import (
+    Category,
+    InventoryAdjustment,
+    Product,
+    ProductEmbedding,
+    ProductEnrichmentDraft,
+    ProductReview,
+    ProductReviewVote,
+    ProductVariant,
+    SearchSyncOutbox,
+)
+from app.models.seller import (
+    SellerAuditLog,
+    SellerNotification,
+)
+from app.models.seller_offer import (
+    SellerOffer,
 )
 from app.models.support import (
     SupportQuery,
     SupportQueryReply,
 )
-from app.models.admin import (
-    AdminAuditLog,
-    PlatformSetting,
-)
-from app.models.seller import (
-    SellerNotification,
-    SellerAuditLog,
-)
-from app.models.seller_offer import (
-    SellerOffer,
-)
-from app.models.demand_telemetry import (
-    ProductDemandEvent,
-    SearchDemandEvent,
-)
 from app.models.trending import (
     TrendingNowCache,
+)
+from app.models.user import (
+    PasswordResetToken,
+    RevokedToken,
+    SellerApplication,
+    User,
+    UserAddress,
+    VerificationCode,
+)
+from app.models.wishlist import (
+    Wishlist,
+    WishlistItem,
 )
 
 __all__ = [
@@ -82,6 +83,7 @@ __all__ = [
     "InventoryAdjustment",
     "ProductEmbedding",
     "SearchSyncOutbox",
+    "ProductEnrichmentDraft",
     "Order",
     "OrderItem",
     "ReturnRequest",

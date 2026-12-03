@@ -1,81 +1,141 @@
 """MarketHub business logic services."""
 
-from app.services.product_service import (
-    detect_image_type,
-    cleanup_orphaned_product_image,
-    _sync_parent_stock_from_variants,
-    _sync_parent_price_from_variants,
+from app.services.cart_service import (
+    build_cart_response,
+    get_or_create_cart,
+)
+from app.services.demand_telemetry_service import (
+    DemandTelemetryService,
+    ProductEventCreate,
+    SearchEventCreate,
+    demand_telemetry_service,
+    sanitize_search_query,
+    verify_product_public_visibility,
+)
+from app.services.google_auth_service import (
+    GoogleAuthVerificationError,
+    verify_google_id_token,
+)
+from app.services.homepage_service import (
+    AUTOMATIC_HOMEPAGE_SECTIONS_SPEC,
+    get_automatic_homepage_sections,
+    serialize_category_model,
+    serialize_deal_to_public_product,
+    serialize_public_product_model,
+)
+from app.services.llm_provider import (
+    BaseLLMProvider,
+    GroqLLMProvider,
+    LLMAuthenticationError,
+    LLMConfigurationError,
+    LLMProviderError,
+    LLMProviderManager,
+    LLMResponseValidationError,
+    LLMTransientError,
+    OllamaLLMProvider,
+    get_llm_manager,
+    reset_llm_manager,
+    sanitize_llm_error,
 )
 from app.services.order_service import (
-    _restore_order_item_inventory,
     _refresh_order_status,
+    _restore_order_item_inventory,
     format_order_response,
 )
-from app.services.cart_service import (
-    get_or_create_cart,
-    build_cart_response,
+from app.services.product_service import (
+    _sync_parent_price_from_variants,
+    _sync_parent_stock_from_variants,
+    cleanup_orphaned_product_image,
+    detect_image_type,
+)
+from app.services.seller_service import (
+    ACTIVE_RETURN_STATUSES,
+    PICKUP_STATUS_TRANSITIONS,
+    _change_replacement_stock,
+    _record_return_event,
+    _return_payload,
+    _serialize_return,
+)
+from app.services.trend_ai_service import (
+    AITrendAnalysis,
+    AITrendClassifier,
+    AITrendMatchedProduct,
+    OllamaTrendClassifier,
+    TrendAIService,
+    normalize_cosine_similarity,
+    trend_ai_service,
+)
+from app.services.trend_intelligence_service import (
+    ActiveContextEvaluation,
+    AggregatedMatchedProduct,
+    ContextPhase,
+    ContextType,
+    MatchedProduct,
+    TrendContext,
+    TrendIntelligenceService,
+    TrendTheme,
+    trend_intelligence_service,
 )
 from app.services.wishlist_service import (
     get_or_create_wishlist,
 )
-from app.services.seller_service import (
-    _record_return_event,
-    _return_payload,
-    _serialize_return,
-    _change_replacement_stock,
-    ACTIVE_RETURN_STATUSES,
-    PICKUP_STATUS_TRANSITIONS,
-)
-from app.services.homepage_service import (
-    AUTOMATIC_HOMEPAGE_SECTIONS_SPEC,
-    serialize_public_product_model,
-    serialize_category_model,
-    serialize_deal_to_public_product,
-    get_automatic_homepage_sections,
-)
-from app.services.google_auth_service import (
-    verify_google_id_token,
-    GoogleAuthVerificationError,
-)
-from app.services.trend_intelligence_service import (
-    trend_intelligence_service,
-    TrendIntelligenceService,
-    ContextType,
-    ContextPhase,
-    TrendContext,
-    TrendTheme,
-    ActiveContextEvaluation,
-    MatchedProduct,
-    AggregatedMatchedProduct,
-)
-from app.services.trend_ai_service import (
-    trend_ai_service,
-    TrendAIService,
-    AITrendAnalysis,
-    AITrendMatchedProduct,
-    OllamaTrendClassifier,
-    AITrendClassifier,
-    normalize_cosine_similarity,
-)
-from app.services.llm_provider import (
-    LLMProviderManager,
-    GroqLLMProvider,
-    OllamaLLMProvider,
-    BaseLLMProvider,
-    get_llm_manager,
-    reset_llm_manager,
-    LLMProviderError,
-    LLMConfigurationError,
-    LLMAuthenticationError,
-    LLMTransientError,
-    LLMResponseValidationError,
-    sanitize_llm_error,
-)
-from app.services.demand_telemetry_service import (
-    demand_telemetry_service,
-    DemandTelemetryService,
-    ProductEventCreate,
-    SearchEventCreate,
-    sanitize_search_query,
-    verify_product_public_visibility,
-)
+
+__all__ = [
+    "build_cart_response",
+    "get_or_create_cart",
+    "DemandTelemetryService",
+    "ProductEventCreate",
+    "SearchEventCreate",
+    "demand_telemetry_service",
+    "sanitize_search_query",
+    "verify_product_public_visibility",
+    "GoogleAuthVerificationError",
+    "verify_google_id_token",
+    "AUTOMATIC_HOMEPAGE_SECTIONS_SPEC",
+    "get_automatic_homepage_sections",
+    "serialize_category_model",
+    "serialize_deal_to_public_product",
+    "serialize_public_product_model",
+    "BaseLLMProvider",
+    "GroqLLMProvider",
+    "LLMAuthenticationError",
+    "LLMConfigurationError",
+    "LLMProviderError",
+    "LLMProviderManager",
+    "LLMResponseValidationError",
+    "LLMTransientError",
+    "OllamaLLMProvider",
+    "get_llm_manager",
+    "reset_llm_manager",
+    "sanitize_llm_error",
+    "_refresh_order_status",
+    "_restore_order_item_inventory",
+    "format_order_response",
+    "_sync_parent_price_from_variants",
+    "_sync_parent_stock_from_variants",
+    "cleanup_orphaned_product_image",
+    "detect_image_type",
+    "ACTIVE_RETURN_STATUSES",
+    "PICKUP_STATUS_TRANSITIONS",
+    "_change_replacement_stock",
+    "_record_return_event",
+    "_return_payload",
+    "_serialize_return",
+    "AITrendAnalysis",
+    "AITrendClassifier",
+    "AITrendMatchedProduct",
+    "OllamaTrendClassifier",
+    "TrendAIService",
+    "normalize_cosine_similarity",
+    "trend_ai_service",
+    "ActiveContextEvaluation",
+    "AggregatedMatchedProduct",
+    "ContextPhase",
+    "ContextType",
+    "MatchedProduct",
+    "TrendContext",
+    "TrendIntelligenceService",
+    "TrendTheme",
+    "trend_intelligence_service",
+    "get_or_create_wishlist",
+]

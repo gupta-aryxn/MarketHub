@@ -14,36 +14,37 @@ Covers:
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import uuid
+
 import pytest
-from sqlalchemy import create_engine, func
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base
 from app.models.homepage import HomepageRankingsCache
 from app.models.order import Order, OrderItem
-from app.models.product import Category, Product, ProductEmbedding, ProductVariant
-from app.models.trending import TrendingNowCache
+from app.models.product import Category, Product, ProductEmbedding
 from app.models.seller_offer import SellerOffer
+from app.models.trending import TrendingNowCache
 from app.models.user import SellerApplication, User
-from app.services.offer_service import get_eligible_deals
 from app.services.homepage_service import (
+    _get_cached_homepage_metadata,
     get_automatic_homepage_sections,
     invalidate_homepage_metadata_cache,
-    _get_cached_homepage_metadata,
 )
+from app.services.offer_service import get_eligible_deals
 from app.services.ranking_service import (
     calculate_popular_scores,
     get_cached_ranking_products,
     refresh_homepage_rankings_cache,
 )
 from app.services.similarity_service import (
-    get_similar_products,
     _title_token_overlap,
     _tokenize_title,
+    get_similar_products,
 )
 from app.services.trending_scorer import (
     ProductDemandMetrics,

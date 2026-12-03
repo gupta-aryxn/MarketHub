@@ -1,6 +1,7 @@
 """Wishlist domain business logic and helper functions."""
 
 from sqlalchemy.orm import Session
+
 from app.models.wishlist import Wishlist
 
 

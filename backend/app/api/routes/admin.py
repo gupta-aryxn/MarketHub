@@ -1,88 +1,115 @@
 """MarketHub API Route Handler."""
 
-import os
-import uuid
-import time
 import json
-import hmac
-import ipaddress
-import re
 import logging
-from typing import Optional, List, Dict, Any, Literal
+import sys
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from datetime import time as dt_time
 from decimal import Decimal
-from datetime import datetime, timezone, timedelta, date, time as dt_time
+from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Header, UploadFile, File
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette.requests import Request
-from starlette.responses import Response, FileResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from sqlalchemy import Date, case, cast, desc, func, or_
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 from sqlalchemy.orm.attributes import flag_modified
-from sqlalchemy import func, cast, Date, or_, desc, and_, case, String
-import jwt
+from starlette.requests import Request
 
-from app.core.config import *
-from app.core.security import *
-from app.core.dependencies import *
 from app.core.dependencies import (
-    _sellable_products_query,
-    _get_sellable_product,
     _has_product_variants,
-    _get_default_variant,
+    get_current_admin,
     get_seller_reapplication_cooldown_days,
+    record_admin_audit,
 )
-from app.services.product_service import (
-    _sync_parent_stock_from_variants,
-    _sync_parent_price_from_variants,
-    detect_image_type,
-    cleanup_orphaned_product_image,
-)
-from app.services.order_service import (
-    _restore_order_item_inventory,
-    _refresh_order_status,
-    format_order_response,
-)
-from app.services.cart_service import (
-    get_or_create_cart,
-    build_cart_response,
-)
-from app.services.wishlist_service import (
-    get_or_create_wishlist,
-)
-from app.services.seller_service import (
-    _record_return_event,
-    _return_payload,
-    _serialize_return,
-    _change_replacement_stock,
-    create_seller_notification,
-)
-from app.db.session import get_db
 from app.core.search import build_search_clause
-from app.models import *
-from app.schemas import *
-from app.integrations.notifications import send_seller_notification, send_support_reply_notification
-from app.search import search_sync
-from app.search import search_service
-
-
-import sys
+from app.db.session import get_db
 from app.integrations import notifications
-from fastapi import BackgroundTasks
 from app.integrations.notifications import (
+    MAX_NOTIFICATION_RETRIES,
+    check_notification_status,
     dispatch_seller_notification_background,
     dispatch_support_reply_background,
     extract_attempt_count,
-    MAX_NOTIFICATION_RETRIES,
-    check_notification_status,
-    send_order_confirmation_notification,
     send_order_cancellation_notification,
-    send_order_shipped_notification,
+    send_order_confirmation_notification,
     send_order_delivered_notification,
+    send_order_shipped_notification,
+    send_refund_status_notification,
+    send_return_inspection_notification,
     send_return_requested_notification,
     send_return_status_update_notification,
-    send_return_inspection_notification,
-    send_refund_status_notification,
+    send_seller_notification,
+    send_support_reply_notification,
 )
+from app.models import (
+    AdminAuditLog,
+    Cart,
+    Category,
+    InventoryAdjustment,
+    Order,
+    OrderItem,
+    PlatformSetting,
+    Product,
+    ProductReview,
+    ProductVariant,
+    RefundRequest,
+    ReturnPickup,
+    ReturnRequest,
+    ReturnTrackingEvent,
+    SellerApplication,
+    SellerOffer,
+    SupportQuery,
+    SupportQueryReply,
+    User,
+    Wishlist,
+)
+from app.schemas import (
+    AdminAccountStatusUpdate,
+    AdminApplicationsListResponse,
+    AdminCategoryCreate,
+    AdminCategoryUpdate,
+    AdminInventoryAdjustRequest,
+    AdminOfferActionRequest,
+    AdminProductCreatePayload,
+    AdminProductItem,
+    AdminProductModerationPayload,
+    AdminProductsListResponse,
+    AdminProductUpdatePayload,
+    AdminReviewItem,
+    AdminReviewModerationPayload,
+    AdminReviewsListResponse,
+    AdminStatsResponse,
+    AdminUsersListResponse,
+    AdminUserUpdatePayload,
+    OrderResponse,
+    PlatformSettingResponse,
+    PlatformSettingUpdate,
+    ProductVariantCreate,
+    ProductVariantItem,
+    ProductVariantUpdate,
+    RefundStatusUpdate,
+    ReturnStatusUpdate,
+    SellerApplicationReview,
+    SupportQueryListResponse,
+    SupportQueryReplyCreate,
+    SupportQueryReplyResponse,
+    SupportQueryResponse,
+    SupportQueryStatusUpdate,
+)
+from app.search import search_sync
+from app.services.order_service import (
+    format_order_response,
+)
+from app.services.product_service import (
+    _sync_parent_price_from_variants,
+    _sync_parent_stock_from_variants,
+)
+from app.services.seller_service import (
+    _change_replacement_stock,
+    _record_return_event,
+    create_seller_notification,
+)
+
 
 def get_smtp_config():
     main_mod = sys.modules.get("app.main") or sys.modules.get("main")
@@ -1013,7 +1040,7 @@ def review_seller_application(
         # Deactivate all active products owned by this seller
         rejected_products = (
             db.query(Product)
-            .filter(Product.seller_id == application.user_id, Product.is_active == True)
+            .filter(Product.seller_id == application.user_id, Product.is_active.is_(True))
             .all()
         )
         for rp in rejected_products:
@@ -1158,9 +1185,9 @@ def list_admin_products(
 
     if status_filter and status_filter.upper() != "ALL":
         if status_filter.upper() == "ACTIVE":
-            query = query.filter(Product.is_active == True)
+            query = query.filter(Product.is_active.is_(True))
         elif status_filter.upper() == "INACTIVE":
-            query = query.filter(Product.is_active == False)
+            query = query.filter(Product.is_active.is_(False))
 
     if stock_status and stock_status.upper() != "ALL":
         if stock_status.upper() == "IN_STOCK":
@@ -2329,18 +2356,18 @@ def get_failed_notifications(
         .all()
     )
     formatted_other = []
-    for l in failed_logs:
-        val = l.new_value if isinstance(l.new_value, dict) else {}
+    for log_entry in failed_logs:
+        val = log_entry.new_value if isinstance(log_entry.new_value, dict) else {}
         formatted_other.append({
-            "log_id": l.id,
-            "action": l.action,
-            "entity_type": l.entity_type,
-            "entity_id": l.entity_id,
+            "log_id": log_entry.id,
+            "action": log_entry.action,
+            "entity_type": log_entry.entity_type,
+            "entity_id": log_entry.entity_id,
             "recipient_email": val.get("recipient_email", ""),
             "subject": val.get("subject", ""),
             "delivery_status": "FAILED",
-            "delivery_error": val.get("message") or l.reason,
-            "last_attempt_at": l.created_at.isoformat() if l.created_at else None,
+            "delivery_error": val.get("message") or log_entry.reason,
+            "last_attempt_at": log_entry.created_at.isoformat() if log_entry.created_at else None,
             "can_retry": True,
         })
 
@@ -3014,7 +3041,7 @@ def get_admin_seller_details(
     )
 
     total_products = db.query(func.count(Product.id)).filter(Product.seller_id == seller_id).scalar() or 0
-    active_products = db.query(func.count(Product.id)).filter(Product.seller_id == seller_id, Product.is_active == True).scalar() or 0
+    active_products = db.query(func.count(Product.id)).filter(Product.seller_id == seller_id, Product.is_active.is_(True)).scalar() or 0
 
     sales_query = (
         db.query(func.sum(OrderItem.subtotal or (OrderItem.price_at_purchase * OrderItem.quantity)))
@@ -4239,20 +4266,20 @@ def get_admin_audit_logs(
         },
         "logs": [
             {
-                "id": l.id,
-                "admin_user_id": l.admin_user_id,
-                "admin_name": l.admin_name,
-                "action": l.action,
-                "entity_type": l.entity_type,
-                "entity_id": l.entity_id,
-                "previous_value": l.previous_value,
-                "new_value": l.new_value,
-                "reason": l.reason,
-                "request_ip": l.request_ip,
-                "user_agent": l.user_agent,
-                "created_at": l.created_at.isoformat() if l.created_at else None,
+                "id": log_entry.id,
+                "admin_user_id": log_entry.admin_user_id,
+                "admin_name": log_entry.admin_name,
+                "action": log_entry.action,
+                "entity_type": log_entry.entity_type,
+                "entity_id": log_entry.entity_id,
+                "previous_value": log_entry.previous_value,
+                "new_value": log_entry.new_value,
+                "reason": log_entry.reason,
+                "request_ip": log_entry.request_ip,
+                "user_agent": log_entry.user_agent,
+                "created_at": log_entry.created_at.isoformat() if log_entry.created_at else None,
             }
-            for l in logs
+            for log_entry in logs
         ],
     }
 
@@ -4405,16 +4432,16 @@ def retry_seller_application_notification(
 # Phase 3: Admin Promotional Offers Review Endpoints
 # =============================================================================
 
-from app.services.offer_service import (
-    format_offer_response,
-    evaluate_offer_status,
-    get_current_utc_time,
-    ensure_utc,
-)
-from app.schemas.seller_offer import (
+from app.schemas.seller_offer import (  # noqa: E402
     AdminOfferReviewRequest,
-    SellerOfferResponse,
     SellerOfferListResponse,
+    SellerOfferResponse,
+)
+from app.services.offer_service import (  # noqa: E402
+    ensure_utc,
+    evaluate_offer_status,
+    format_offer_response,
+    get_current_utc_time,
 )
 
 
@@ -4496,16 +4523,16 @@ def get_admin_offer_detail(
     )
     formatted_logs = [
         {
-            "id": l.id,
-            "admin_id": l.admin_user_id,
-            "admin_name": l.admin_name,
-            "action": l.action,
-            "reason": l.reason,
-            "changes": {"previous": l.previous_value, "new": l.new_value},
-            "request_ip": l.request_ip,
-            "created_at": l.created_at,
+            "id": log_entry.id,
+            "admin_id": log_entry.admin_user_id,
+            "admin_name": log_entry.admin_name,
+            "action": log_entry.action,
+            "reason": log_entry.reason,
+            "changes": {"previous": log_entry.previous_value, "new": log_entry.new_value},
+            "request_ip": log_entry.request_ip,
+            "created_at": log_entry.created_at,
         }
-        for l in logs
+        for log_entry in logs
     ]
 
     return format_offer_response(offer, now, audit_logs=formatted_logs)

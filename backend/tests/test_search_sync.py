@@ -20,6 +20,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 from unittest.mock import patch
+
 import pytest
 
 # Ensure backend directory is in sys.path
@@ -27,14 +28,14 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication, Category, Product, InventoryAdjustment
-from app.core.auth import hash_password, create_access_token
-from app.main import app
-from app.search import meilisearch_client
-from app.search import search_sync
-from meilisearch.errors import MeilisearchApiError, MeilisearchCommunicationError
+from fastapi.testclient import TestClient  # noqa: E402
+from meilisearch.errors import MeilisearchApiError, MeilisearchCommunicationError  # noqa: E402
+
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Category, InventoryAdjustment, Product, SellerApplication, User  # noqa: E402
+from app.search import meilisearch_client, search_sync  # noqa: E402
 
 
 def wait_for_document(index, doc_id: int, timeout_sec: float = 2.0):

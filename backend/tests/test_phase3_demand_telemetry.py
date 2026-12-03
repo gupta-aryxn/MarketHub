@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -32,7 +33,6 @@ from app.services.demand_telemetry_service import (
     SearchEventCreate,
     demand_telemetry_service,
     sanitize_search_query,
-    verify_product_public_visibility,
 )
 
 
@@ -465,10 +465,10 @@ def test_variant_backed_product_visibility(db_session, test_seller_and_product):
 
 def test_api_telemetry_endpoints_integration(db_session, test_seller_and_product):
     """Test telemetry endpoints routing directly."""
+    import pytest
+
     from app.api.routes.telemetry import record_product_demand_event, record_search_demand_event
     from app.services.demand_telemetry_service import ProductEventCreate, SearchEventCreate
-    import pytest
-    from fastapi import HTTPException
 
     _, product = test_seller_and_product
 

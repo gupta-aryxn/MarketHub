@@ -19,11 +19,12 @@ from __future__ import annotations
 import json
 import logging
 from typing import Any, Optional
+
 from pydantic import BaseModel, Field, ValidationError
 
 from app.models.product import Product
-from app.services.llm_provider import LLMProviderManager, LLMProviderError
-from app.services.product_classification_service import ProductClassificationResult, EnrichmentGroup
+from app.services.llm_provider import LLMProviderManager
+from app.services.product_classification_service import EnrichmentGroup, ProductClassificationResult
 from app.services.product_research_service import ResearchResult
 
 logger = logging.getLogger("markethub.enrichment.generation")

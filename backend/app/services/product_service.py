@@ -1,15 +1,12 @@
 """Product, variant, and catalog domain business logic."""
 
 import os
-from sqlalchemy.orm import Session
-from sqlalchemy import func
-from app.models.product import Product, ProductVariant
-from app.core.config import PRODUCT_UPLOAD_DIR
 
-try:
-    from app.search.product_visibility import effective_product_stock
-except ImportError:
-    from app.search.product_visibility import effective_product_stock
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.config import PRODUCT_UPLOAD_DIR
+from app.models.product import Product, ProductVariant
 
 MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_IMAGE_TYPES = {

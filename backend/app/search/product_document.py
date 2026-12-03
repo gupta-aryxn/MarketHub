@@ -19,9 +19,9 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import case, func
-from sqlalchemy.orm import Session, Query
+from sqlalchemy.orm import Query, Session
 
-from app.models import Product, ProductVariant, Category, User, SellerApplication, SellerOffer
+from app.models import Category, Product, ProductVariant, SellerApplication, SellerOffer, User
 from app.search.product_visibility import public_product_filters
 
 logger = logging.getLogger("markethub.product_document")
@@ -160,7 +160,7 @@ def get_eligible_products_query(
         .outerjoin(variant_inventory, variant_inventory.c.product_id == Product.id)
         .filter(
             User.role.in_(["SELLER", "ADMIN"]),
-            Product.is_active == True,
+            Product.is_active.is_(True),
             Product.moderation_status == "APPROVED",
             Product.price > 0,
             Product.name.isnot(None),
@@ -271,7 +271,7 @@ def build_product_document(db: Session, product_id: int) -> dict[str, Any] | Non
         vid
         for (vid,) in db.query(ProductVariant.id).filter(
             ProductVariant.product_id == product.id,
-            ProductVariant.is_active == True,
+            ProductVariant.is_active.is_(True),
         ).all()
     }
     candidate_offers = (
@@ -375,7 +375,7 @@ def build_product_documents(
         vid
         for (vid,) in db.query(ProductVariant.id).filter(
             ProductVariant.product_id.in_(p_ids),
-            ProductVariant.is_active == True,
+            ProductVariant.is_active.is_(True),
         ).all()
     }
     offers_by_product: dict[int, SellerOffer] = {}

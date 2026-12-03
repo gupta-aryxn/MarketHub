@@ -22,23 +22,19 @@ _BACKEND_DIR = os.path.abspath(os.path.join(_CURRENT_DIR, "..", ".."))
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from meilisearch.errors import MeilisearchApiError
-from app.search.meilisearch_client import (
-    get_meilisearch_client,
-    reset_meilisearch_client,
-    check_meilisearch_health,
-    configure_products_index,
-    _normalize_typo_tolerance,
-    _normalize_synonyms,
-    SEARCHABLE_ATTRIBUTES,
-    FILTERABLE_ATTRIBUTES,
-    SORTABLE_ATTRIBUTES,
-    RANKING_RULES,
-    TYPO_TOLERANCE_SETTINGS,
-    PRODUCT_SYNONYMS,
+from app.search.meilisearch_client import (  # noqa: E402
     EXPECTED_PRIMARY_KEY,
+    FILTERABLE_ATTRIBUTES,
+    PRODUCT_SYNONYMS,
+    RANKING_RULES,
+    SEARCHABLE_ATTRIBUTES,
+    SORTABLE_ATTRIBUTES,
+    _normalize_synonyms,
+    _normalize_typo_tolerance,
+    configure_products_index,
+    get_meilisearch_client,
 )
-from tests.search.fixtures import setup_test_index, teardown_test_index, TEST_INDEX_UID, TEST_PRODUCTS
+from tests.search.fixtures import TEST_INDEX_UID, setup_test_index, teardown_test_index  # noqa: E402
 
 
 class TestMeilisearchCompatibility(unittest.TestCase):

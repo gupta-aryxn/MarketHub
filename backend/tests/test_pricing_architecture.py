@@ -17,29 +17,15 @@ Covers all 14 required business logic test scenarios:
 14. Existing order price snapshot after price change: Past order item price_at_purchase is preserved.
 """
 
-import pytest
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
+import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant
-from app.models.seller_offer import SellerOffer
-from app.models.cart import Cart, CartItem
-from app.models.order import Order, OrderItem
-from app.schemas.base import (
-    CartItemAddRequest,
-    OrderCreateRequest,
-    DirectBuyItem,
-)
-from app.api.routes.products import (
-    get_public_product,
-    list_public_products,
-)
 from app.api.routes.cart import (
     add_to_cart,
     get_user_cart,
@@ -47,16 +33,26 @@ from app.api.routes.cart import (
 from app.api.routes.orders import (
     create_customer_order,
 )
+from app.api.routes.products import (
+    get_public_product,
+    list_public_products,
+)
+from app.db.session import Base
+from app.models.order import OrderItem
+from app.models.product import Category, Product, ProductVariant
+from app.models.seller_offer import SellerOffer
+from app.models.user import SellerApplication, User
+from app.schemas.base import (
+    CartItemAddRequest,
+    DirectBuyItem,
+    OrderCreateRequest,
+)
 from app.services.offer_service import (
     get_effective_pricing,
-    get_active_offer_for_item,
 )
 from app.services.product_service import (
-    _sync_parent_stock_from_variants,
     _sync_parent_price_from_variants,
-)
-from app.services.cart_service import (
-    build_cart_response,
+    _sync_parent_stock_from_variants,
 )
 
 

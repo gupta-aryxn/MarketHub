@@ -12,22 +12,22 @@ Verifies all 8 verification criteria from user requirements:
 8. Existing functionality remains intact.
 """
 
-import sys
 import os
+import sys
 import uuid
-from decimal import Decimal
 
 # Ensure backend root is on Python module search path
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-from app.main import app
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication, Product, Category, InventoryAdjustment
-from app.core.auth import hash_password, create_access_token
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Category, InventoryAdjustment, Product, SellerApplication, User  # noqa: E402
 
 
 def run_tests():

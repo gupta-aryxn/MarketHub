@@ -1,24 +1,26 @@
-import pytest
 from decimal import Decimal
+
+import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi import HTTPException
 
-from app.db.session import Base
-from app.models.user import User, SellerApplication
-from app.models.product import Category, Product, ProductVariant
-from app.schemas.base import ProductVariantCreate, ProductVariantUpdate, ProductCreate, ProductUpdate
-from app.core.dependencies import SellerContext
+from app.api.routes.products import get_public_product
 from app.api.routes.seller import (
     create_product_variant,
-    update_product_variant,
-    list_seller_product_variants,
     create_seller_product,
-    update_seller_product,
     get_seller_product,
+    list_seller_product_variants,
+    update_product_variant,
+    update_seller_product,
 )
-from app.api.routes.products import get_public_product
+from app.core.dependencies import SellerContext
+from app.db.session import Base
+from app.models.product import Category, Product, ProductVariant
+from app.models.user import SellerApplication, User
+from app.schemas.base import ProductCreate, ProductUpdate, ProductVariantCreate, ProductVariantUpdate
+
 
 @pytest.fixture
 def var_img_db():

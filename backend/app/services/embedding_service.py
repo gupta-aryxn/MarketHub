@@ -19,14 +19,11 @@ from datetime import datetime, timezone
 from typing import Any, Sequence
 
 from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy import or_
 
-from app.models.product import Product, ProductEmbedding, ProductVariant, Category
+from app.models.product import Product, ProductEmbedding, ProductVariant
 from app.search.embeddings import (
-    get_embedding_provider,
-    cosine_similarity,
     EmbeddingProviderError,
-    EmbeddingProviderNotConfiguredError,
+    get_embedding_provider,
 )
 
 logger = logging.getLogger("markethub.embeddings.service")
@@ -261,7 +258,7 @@ def batch_generate_embeddings(
             selectinload(Product.variants),
         )
         .filter(
-            Product.is_active == True,
+            Product.is_active.is_(True),
             Product.moderation_status == "APPROVED",
         )
         .order_by(Product.id.asc())

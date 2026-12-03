@@ -20,18 +20,18 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Optional
 
 # Ensure backend directory is in path
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 if _CURRENT_DIR not in sys.path:
     sys.path.insert(0, _CURRENT_DIR)
 
-from app.db.session import SessionLocal
-from app.services.ranking_service import (
+from app.db.session import SessionLocal  # noqa: E402
+from app.services.ranking_service import (  # noqa: E402
     acquire_ranking_advisory_lock,
-    release_ranking_advisory_lock,
     refresh_homepage_rankings_cache,
+    release_ranking_advisory_lock,
 )
 
 logger = logging.getLogger("markethub.ranking_worker")

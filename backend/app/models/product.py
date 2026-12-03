@@ -1,21 +1,22 @@
 """Catalog, product, variant, review, and search index database models."""
 
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Text,
-    Numeric,
+    JSON,
     Boolean,
+    Column,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
     UniqueConstraint,
     func,
-    JSON,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
+
 from app.db.session import Base
 
 

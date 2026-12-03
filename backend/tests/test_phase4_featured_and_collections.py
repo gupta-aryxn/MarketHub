@@ -1,23 +1,21 @@
 """Phase 4 Automated Test Suite: Featured Multi-Signal Ranking & Dynamic Collections Removal Verification."""
 
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
 
+from app.core.security import hash_password
 from app.db.session import Base, get_db
 from app.main import app
-from app.core.security import create_access_token, hash_password
-from app.models.user import User, SellerApplication
-from app.models.product import Product, Category, ProductVariant, ProductReview
-from app.models.order import Order, OrderItem, ReturnRequest, RefundRequest
 from app.models.homepage import HomepageRankingsCache
+from app.models.product import Category, Product, ProductReview
+from app.models.user import SellerApplication, User
 from app.services.ranking_service import (
-    calculate_trending_scores,
-    calculate_popular_scores,
     calculate_featured_scores,
     refresh_homepage_rankings_cache,
 )
@@ -248,12 +246,12 @@ def test_featured_capping_and_diversity(db_session):
     p_t4 = _create_product(db_session, sellers[1].id, cat_tech.id, "Tech Item 4", 400.0, stock=10)
 
     # Sellers 2, 3, 4, 5, 6, 7 in Home, Apparel, Crafts
-    p_h1 = _create_product(db_session, sellers[2].id, cat_home.id, "Home Item 1", 500.0, stock=10)
-    p_h2 = _create_product(db_session, sellers[6].id, cat_home.id, "Home Item 2", 550.0, stock=10)
-    p_a1 = _create_product(db_session, sellers[3].id, cat_apparel.id, "Apparel Item 1", 600.0, stock=10)
-    p_a2 = _create_product(db_session, sellers[7].id, cat_apparel.id, "Apparel Item 2", 650.0, stock=10)
-    p_c1 = _create_product(db_session, sellers[4].id, cat_crafts.id, "Craft Item 1", 700.0, stock=10)
-    p_c2 = _create_product(db_session, sellers[5].id, cat_crafts.id, "Craft Item 2", 800.0, stock=10)
+    _create_product(db_session, sellers[2].id, cat_home.id, "Home Item 1", 500.0, stock=10)
+    _create_product(db_session, sellers[6].id, cat_home.id, "Home Item 2", 550.0, stock=10)
+    _create_product(db_session, sellers[3].id, cat_apparel.id, "Apparel Item 1", 600.0, stock=10)
+    _create_product(db_session, sellers[7].id, cat_apparel.id, "Apparel Item 2", 650.0, stock=10)
+    _create_product(db_session, sellers[4].id, cat_crafts.id, "Craft Item 1", 700.0, stock=10)
+    _create_product(db_session, sellers[5].id, cat_crafts.id, "Craft Item 2", 800.0, stock=10)
 
     featured = calculate_featured_scores(db_session, now=now, limit=8)
     top_8_pids = [item[0] for item in featured[:8]]

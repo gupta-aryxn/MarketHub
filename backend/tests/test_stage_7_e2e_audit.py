@@ -17,7 +17,8 @@ import sys
 import time
 from decimal import Decimal
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
+
 import pytest
 
 # Ensure backend directory is in sys.path
@@ -25,26 +26,26 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from fastapi.testclient import TestClient
-from app.db.session import SessionLocal
-from app.models import User, SellerApplication, Category, Product, InventoryAdjustment
-from app.core.auth import hash_password
-from app.main import app
-from app.search.meilisearch_client import (
+from fastapi.testclient import TestClient  # noqa: E402
+from meilisearch.errors import MeilisearchApiError, MeilisearchCommunicationError  # noqa: E402
+
+from app.core.auth import hash_password  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Category, Product, SellerApplication, User  # noqa: E402
+from app.search.meilisearch_client import (  # noqa: E402
     get_meilisearch_client,
     get_products_index,
-    MEILI_INDEX,
 )
-from app.search.product_document import build_product_documents, get_eligible_products_query
-from app.search.search_service import search_products, execute_postgresql_fallback_search
-from app.search.search_sync import (
-    sync_product_to_meilisearch,
-    remove_product_from_meilisearch,
-    sync_seller_products_to_meilisearch,
+from app.search.product_document import build_product_documents  # noqa: E402
+from app.search.search_service import search_products  # noqa: E402
+from app.search.search_sync import (  # noqa: E402
     outbox,
+    remove_product_from_meilisearch,
     retry_pending_syncs,
+    sync_product_to_meilisearch,
+    sync_seller_products_to_meilisearch,
 )
-from meilisearch.errors import MeilisearchCommunicationError, MeilisearchApiError
 
 
 @pytest.fixture(scope="module")
@@ -445,7 +446,7 @@ def test_index_consistency_and_parity(db_session, meili_index):
                     f"Product #{pid} field '{field}' mismatch: PG='{pg_val}' vs MEILI='{meili_val}'"
                 )
 
-    assert len(mismatches) == 0, f"Field parity mismatches found:\n" + "\n".join(mismatches)
+    assert len(mismatches) == 0, "Field parity mismatches found:\n" + "\n".join(mismatches)
 
 
 # ==============================================================================

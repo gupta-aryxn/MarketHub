@@ -22,9 +22,10 @@ os.environ.setdefault("ENABLE_MEILISEARCH_AUTO_INIT", "false")
 os.environ.setdefault("TESTING", "true")
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test_temp.db")
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -35,11 +36,11 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-from app.core.auth import create_access_token, hash_password
-from app.db.session import Base, get_db
-from app.main import app
-from app import models
-from app.search.product_visibility import public_product_filters
+from app import models  # noqa: E402
+from app.core.auth import create_access_token, hash_password  # noqa: E402
+from app.db.session import Base, get_db  # noqa: E402
+from app.main import app  # noqa: E402
+from app.search.product_visibility import public_product_filters  # noqa: E402
 
 client = TestClient(app)
 
@@ -716,7 +717,6 @@ def test_workflow_10_seller_data_isolation_and_idor_prevention(alignment_env):
     """
     env = alignment_env
     db = env["db"]
-    headers_seller1 = {"Authorization": f"Bearer {env['token_seller1']}"}
     headers_seller2 = {"Authorization": f"Bearer {env['token_seller2']}"}
 
     # Setup Seller 1's Product
