@@ -14,6 +14,11 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      TESTING: "true"
+      DATABASE_URL: "sqlite:///./test_ci.db"
+      JWT_SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
+      SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
     defaults:
       run:
         working-directory: backend
@@ -42,9 +47,4 @@ jobs:
           pytest --collect-only -q
 
       - name: Run unit tests
-        env:
-          TESTING: "true"
-          DATABASE_URL: "sqlite:///./test_ci.db"
-          JWT_SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
-          SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
         run: pytest tests/test_google_auth.py tests/test_email_infrastructure.py tests/test_trend_intelligence.py -q --tb=short
