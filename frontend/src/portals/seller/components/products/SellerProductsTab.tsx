@@ -22,6 +22,7 @@ import { SellerNotification } from '../notifications/SellerNotification'
 import { useAutoDismissNotification } from '../../hooks/useAutoDismissNotification'
 import { SellerPagination } from '../SellerPagination'
 import { MultipleImageManager } from './MultipleImageManager'
+import { AIListingGeneratorSection, type SpecEntry } from './AIListingGeneratorSection'
 
 function resolveImageUrl(url?: string | null): string {
   if (!url) return ''
@@ -139,6 +140,7 @@ export function SellerProductsTab({
   // Form states
   const [formName, setFormName] = useState('')
   const [formDesc, setFormDesc] = useState('')
+  const [formSpecs, setFormSpecs] = useState<SpecEntry[]>([])
   const [formPrice, setFormPrice] = useState('')
   const [formCostPrice, setFormCostPrice] = useState('')
   const [formCategory, setFormCategory] = useState<number>(categories[0]?.id || 1)
@@ -658,6 +660,7 @@ export function SellerProductsTab({
   const handleOpenAddModal = () => {
     setFormName('')
     setFormDesc('')
+    setFormSpecs([])
     setFormPrice('')
     setFormCostPrice('')
     setFormCategory(categories[0]?.id || 1)
@@ -674,6 +677,14 @@ export function SellerProductsTab({
     setEditingProduct(product)
     setFormName(product.name)
     setFormDesc(product.description || '')
+    const initialSpecs: SpecEntry[] =
+      product.specifications && typeof product.specifications === 'object'
+        ? Object.entries(product.specifications).map(([key, value]) => ({
+            key,
+            value: String(value),
+          }))
+        : []
+    setFormSpecs(initialSpecs)
     setFormPrice(String(product.price))
     setFormCostPrice(product.cost_price !== undefined && product.cost_price !== null ? String(product.cost_price) : '')
     setFormCategory(product.category_id)
@@ -720,6 +731,12 @@ export function SellerProductsTab({
 
     setIsSubmitting(true)
     try {
+      const specsPayload: Record<string, string> = {}
+      for (const item of formSpecs) {
+        if (item.key.trim() && item.value.trim()) {
+          specsPayload[item.key.trim()] = item.value.trim()
+        }
+      }
       const primaryImg = formImages[0] || (formImage.trim() || undefined)
       await onCreateProduct({
         name: formName.trim(),
@@ -731,6 +748,7 @@ export function SellerProductsTab({
         image_url: primaryImg,
         images: formImages.length > 0 ? formImages : undefined,
         stock_quantity: stockNum,
+        specifications: Object.keys(specsPayload).length > 0 ? specsPayload : undefined,
         is_active: formIsActive,
       })
       setIsAddModalOpen(false)
@@ -776,6 +794,12 @@ export function SellerProductsTab({
 
     setIsSubmitting(true)
     try {
+      const specsPayload: Record<string, string> = {}
+      for (const item of formSpecs) {
+        if (item.key.trim() && item.value.trim()) {
+          specsPayload[item.key.trim()] = item.value.trim()
+        }
+      }
       const primaryImg = formImages[0] || (formImage.trim() || undefined)
       await onUpdateProduct(editingProduct.id, {
         name: formName.trim(),
@@ -787,6 +811,7 @@ export function SellerProductsTab({
         image_url: primaryImg,
         images: formImages,
         stock_quantity: hasVariants ? undefined : stockNum,
+        specifications: specsPayload,
         is_active: formIsActive,
       })
       setEditingProduct(null)
@@ -1255,16 +1280,17 @@ export function SellerProductsTab({
                   />
                 </div>
 
-                <div className="seller-form-group">
-                  <label htmlFor={addDescId} className="seller-form-label">Product Description</label>
-                  <textarea
-                    id={addDescId}
-                    className="seller-form-textarea"
-                    placeholder="Describe material, dimensions, artisan backstory..."
-                    value={formDesc}
-                    onChange={(e) => setFormDesc(e.target.value)}
-                  />
-                </div>
+                <AIListingGeneratorSection
+                  descInputId={addDescId}
+                  productTitle={formName}
+                  categoryId={formCategory}
+                  categoryName={categories.find((c) => c.id === formCategory)?.name}
+                  description={formDesc}
+                  onDescriptionChange={setFormDesc}
+                  specs={formSpecs}
+                  onSpecsChange={setFormSpecs}
+                  disabled={isSubmitting}
+                />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <input
@@ -1446,15 +1472,17 @@ export function SellerProductsTab({
                   />
                 </div>
 
-                <div className="seller-form-group">
-                  <label htmlFor={editDescId} className="seller-form-label">Product Description</label>
-                  <textarea
-                    id={editDescId}
-                    className="seller-form-textarea"
-                    value={formDesc}
-                    onChange={(e) => setFormDesc(e.target.value)}
-                  />
-                </div>
+                <AIListingGeneratorSection
+                  descInputId={editDescId}
+                  productTitle={formName}
+                  categoryId={formCategory}
+                  categoryName={categories.find((c) => c.id === formCategory)?.name}
+                  description={formDesc}
+                  onDescriptionChange={setFormDesc}
+                  specs={formSpecs}
+                  onSpecsChange={setFormSpecs}
+                  disabled={isSubmitting}
+                />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <input

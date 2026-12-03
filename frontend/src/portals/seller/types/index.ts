@@ -447,6 +447,7 @@ export interface SellerProductVariant {
   price: number
   cost_price?: number | null
   stock_quantity: number
+  specifications?: Record<string, string | number | boolean>
   is_active: boolean
   is_in_stock?: boolean
   images?: string[]
@@ -487,6 +488,7 @@ export interface SellerProduct {
   image_url?: string | null
   images?: string[]
   stock_quantity: number
+  specifications?: Record<string, string | number | boolean>
   is_active: boolean
   variants_count?: number
   min_variant_price?: number | null
@@ -515,6 +517,7 @@ export interface ProductCreatePayload {
   image_url?: string
   images?: string[]
   stock_quantity: number
+  specifications?: Record<string, string>
   is_active?: boolean
 }
 
@@ -528,7 +531,47 @@ export interface ProductUpdatePayload {
   image_url?: string
   images?: string[]
   stock_quantity?: number
+  specifications?: Record<string, string>
   is_active?: boolean
+}
+
+export interface SellerAIListingRequest {
+  title: string
+  category_id?: number
+  category_name?: string
+  brand_or_material?: string
+  notes?: string
+  existing_description?: string
+  tone?: 'balanced' | 'premium' | 'concise' | 'technical'
+  existing_specifications?: Record<string, string>
+}
+
+export interface SellerAIListingResponse {
+  description: string
+  specifications: Record<string, string>
+  validation_status: 'PASSED' | 'WARNING' | 'FAILED' | string
+  warnings: string[]
+  errors: string[]
+  provider: string
+  model: string
+  is_fallback: boolean
+}
+
+export type SellerReplyTone = 'professional' | 'friendly' | 'apologetic'
+
+export interface SellerAIDraftReplyRequest {
+  target_type: 'inquiry' | 'review'
+  target_id: number
+  tone?: SellerReplyTone
+  existing_draft?: string
+}
+
+export interface SellerAIDraftReplyResponse {
+  draft_reply: string
+  grounded_sources: string[]
+  provider: string
+  model: string
+  is_fallback: boolean
 }
 
 export interface SellerProductsListResponse {
@@ -545,6 +588,7 @@ export interface InventoryItem {
   category_name?: string | null
   price: number
   stock_quantity: number
+  specifications?: Record<string, string | number | boolean>
   is_active: boolean
   has_variants?: boolean
   variants_count?: number

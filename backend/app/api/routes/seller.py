@@ -103,6 +103,12 @@ from app.schemas import (
     SellerReturnResponse,
     SellerReviewReplyRequest,
 )
+from app.schemas.base import (
+    SellerAIDraftReplyRequest,
+    SellerAIDraftReplyResponse,
+    SellerAIListingRequest,
+    SellerAIListingResponse,
+)
 from app.search import search_sync
 from app.services.order_service import (
     _refresh_order_status,
@@ -1169,10 +1175,7 @@ def get_seller_overview_stats(
     today_k = get_kolkata_today()
     first_of_month_k = date(today_k.year, today_k.month, 1)
     mtd_start_dt, _ = get_period_datetime_bounds(first_of_month_k, None)
-    is_mtd_item = and_(
-        is_valid_item,
-        Order.created_at >= mtd_start_dt if mtd_start_dt is not None else True,
-    )
+    is_mtd_item = and_(is_valid_item, Order.created_at >= mtd_start_dt) if mtd_start_dt is not None else is_valid_item
 
     order_stats = (
         db.query(
@@ -2062,7 +2065,7 @@ def bulk_price_update_preview(
                 if pct is not None and pct != 0:
                     v_new = round(v_curr * (1 + pct / 100.0), 2)
                 else:
-                    v_new = round(v_curr + fix, 2)
+                    v_new = round(v_curr + (fix or 0.0), 2)
                 if v_new <= 0:
                     is_invalid = True
                     break
@@ -2140,7 +2143,7 @@ def bulk_update_product_prices(
                 if payload.percentage_change is not None:
                     v_new = round(v_curr * (1 + payload.percentage_change / 100.0), 2)
                 else:
-                    v_new = round(v_curr + payload.fixed_change, 2)
+                    v_new = round(v_curr + (payload.fixed_change or 0.0), 2)
                 if v_new <= 0:
                     raise HTTPException(
                         status_code=400,
@@ -2726,9 +2729,9 @@ def update_order_fulfillment(
     return SellerOrderItemResponse(
         id=item.id,
         order_id=order.id,
-        product_id=product.id,
-        product_name=product.name,
-        product_image=product.image_url,
+        product_id=product.id if product else item.product_id,
+        product_name=product.name if product else "Unknown Product",
+        product_image=product.image_url if product else None,
         quantity=item.quantity,
         price_at_purchase=item.price_at_purchase,
         total_item_price=Decimal(str(item.quantity)) * Decimal(str(item.price_at_purchase)),
@@ -4631,7 +4634,7 @@ def get_seller_analytics(
         chart_start = start_d or (end_d - timedelta(days=29) if end_d else get_kolkata_today() - timedelta(days=29))
     chart_end = end_d or get_kolkata_today()
     num_days = max(1, (chart_end - chart_start).days + 1)
-    trend_buckets = {}
+    trend_buckets: dict[str, dict[str, Any]] = {}
     day_orders = {}
     day_all_orders = {}
 
@@ -5094,7 +5097,7 @@ def get_product_profitability(
             "stock_quantity": p.stock_quantity,
         })
 
-    items.sort(key=lambda x: (x["units_sold"] > 0, x["gross_profit"] is not None, x["gross_profit"] or 0.0, x["revenue"]), reverse=True)
+    items.sort(key=lambda x: ((x["units_sold"] or 0) > 0, x["gross_profit"] is not None, x["gross_profit"] or 0.0, x["revenue"]), reverse=True)
 
     total_gross_profit = round(total_revenue - total_cogs, 2) if configured_count > 0 else 0.0
     avg_margin = round(margin_sum / configured_count, 2) if configured_count > 0 else 0.0
@@ -5199,7 +5202,7 @@ def get_product_demand_insights(
     items = []
     high_demand_count = 0
     missed_sales_count = 0
-    cat_sales = {}
+    cat_sales: dict[str, dict[str, Any]] = {}
 
     for p in products:
         wl = int(wishlist_counts.get(p.id, 0))
@@ -5649,7 +5652,7 @@ def create_seller_offer(
     start_dt = ensure_utc(payload.start_date)
 
     if should_publish:
-        initial_status = "ACTIVE" if now >= start_dt else "SCHEDULED"
+        initial_status = "ACTIVE" if (start_dt is None or now >= start_dt) else "SCHEDULED"
     else:
         initial_status = "DRAFT"
 
@@ -5847,10 +5850,10 @@ def update_seller_offer(
     # Lifecycle status transition
     if prev_status in ("APPROVED", "ACTIVE", "SCHEDULED"):
         # Validated updates to an active/scheduled offer stay published without Admin approval
-        offer.status = "ACTIVE" if now >= start_dt else "SCHEDULED"
+        offer.status = "ACTIVE" if (start_dt is None or now >= start_dt) else "SCHEDULED"
         search_sync.enqueue_product_sync(db, offer.product_id)
     elif should_publish:
-        offer.status = "ACTIVE" if now >= start_dt else "SCHEDULED"
+        offer.status = "ACTIVE" if (start_dt is None or now >= start_dt) else "SCHEDULED"
         offer.rejection_reason = None
         offer.admin_action_reason = None
         offer.reviewed_by = None
@@ -5909,7 +5912,7 @@ def publish_seller_offer(
     start_dt = ensure_utc(offer.start_date)
     end_dt = ensure_utc(offer.end_date)
 
-    if end_dt <= now:
+    if end_dt is not None and end_dt <= now:
         offer.status = "EXPIRED"
         db.commit()
         raise HTTPException(
@@ -5930,7 +5933,7 @@ def publish_seller_offer(
     )
 
     offer.original_price = base_price
-    offer.status = "ACTIVE" if now >= start_dt else "SCHEDULED"
+    offer.status = "ACTIVE" if (start_dt is None or now >= start_dt) else "SCHEDULED"
     offer.rejection_reason = None
     offer.admin_action_reason = None
     offer.reviewed_by = None
@@ -6045,7 +6048,8 @@ def resume_seller_offer(
         )
 
     now = get_current_utc_time()
-    if now > ensure_utc(offer.end_date):
+    end_dt = ensure_utc(offer.end_date)
+    if end_dt is not None and now > end_dt:
         offer.status = "EXPIRED"
         db.commit()
         db.refresh(offer)
@@ -6056,7 +6060,7 @@ def resume_seller_offer(
         )
 
     start_dt = ensure_utc(offer.start_date)
-    offer.status = "ACTIVE" if now >= start_dt else "SCHEDULED"
+    offer.status = "ACTIVE" if (start_dt is None or now >= start_dt) else "SCHEDULED"
     offer.paused_by_admin = False
     offer.admin_action_reason = None
 
@@ -6168,3 +6172,51 @@ def delete_seller_offer(
     db.commit()
 
     return MessageResponse(message=f"Offer #{offer_id} successfully deleted.")
+
+
+@router.post("/api/seller/ai/generate-listing", response_model=SellerAIListingResponse)
+def generate_seller_ai_listing(
+    payload: SellerAIListingRequest,
+    seller: SellerContext = Depends(get_current_approved_seller),
+    db: Session = Depends(get_db),
+):
+    """Generate a grounded product description & specifications draft for an approved seller."""
+    from app.services.seller_ai_service import generate_seller_listing_draft
+
+    category_name = (payload.category_name or "").strip()
+    if not category_name and payload.category_id is not None:
+        cat = db.query(Category).filter(Category.id == payload.category_id).first()
+        if cat:
+            category_name = str(cat.name)
+
+    result = generate_seller_listing_draft(
+        title=payload.title,
+        category_name=category_name or "General",
+        brand_or_material=payload.brand_or_material,
+        notes=payload.notes,
+        existing_description=payload.existing_description,
+        tone=payload.tone,
+        existing_specifications=payload.existing_specifications,
+    )
+    return SellerAIListingResponse(**result)
+
+
+@router.post("/api/seller/ai/draft-reply", response_model=SellerAIDraftReplyResponse)
+def draft_seller_ai_reply(
+    payload: SellerAIDraftReplyRequest,
+    seller: SellerContext = Depends(get_current_approved_seller),
+    db: Session = Depends(get_db),
+):
+    """Draft a grounded AI reply for a seller's product inquiry or customer review."""
+    from app.services.seller_ai_service import generate_seller_reply_draft
+
+    result = generate_seller_reply_draft(
+        db=db,
+        seller_id=seller.seller_id,
+        seller_role=seller.user.role,
+        target_type=payload.target_type,
+        target_id=payload.target_id,
+        tone=payload.tone,
+        existing_draft=payload.existing_draft,
+    )
+    return SellerAIDraftReplyResponse(**result)

@@ -2096,5 +2096,46 @@ class ProductAskAIResponse(BaseModel):
     is_fallback: bool = False
 
 
+class SellerAIListingRequest(BaseModel):
+    """Request payload for POST /api/seller/ai/generate-listing."""
+    title: str = Field(..., min_length=2, max_length=200, description="Product title")
+    category_id: int | None = Field(None, description="Optional category ID for context")
+    category_name: str | None = Field(None, max_length=120, description="Optional category name override")
+    brand_or_material: str | None = Field(None, max_length=200, description="Optional brand or material details")
+    notes: str | None = Field(None, max_length=1000, description="Optional rough seller notes or bullet points")
+    existing_description: str | None = Field(None, max_length=1000, description="Existing draft description to polish/improve")
+    tone: str = Field("balanced", max_length=32, description="Copy tone: balanced, premium, concise, or technical")
+    existing_specifications: dict[str, Any] = Field(default_factory=dict, description="Existing specs for grounding")
+
+
+class SellerAIListingResponse(BaseModel):
+    """Grounded AI product listing draft returned to the Seller Console."""
+    description: str
+    specifications: dict[str, str] = Field(default_factory=dict)
+    validation_status: str = "PASSED"
+    warnings: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    provider: str = "fallback"
+    model: str = "deterministic"
+    is_fallback: bool = False
+
+
+class SellerAIDraftReplyRequest(BaseModel):
+    """Request payload for POST /api/seller/ai/draft-reply."""
+    target_type: Literal["inquiry", "review"]
+    target_id: int = Field(..., ge=1)
+    tone: Literal["professional", "friendly", "apologetic"] = "professional"
+    existing_draft: str | None = Field(None, max_length=1000, description="Optional rough seller reply to polish")
+
+
+class SellerAIDraftReplyResponse(BaseModel):
+    """Grounded AI reply draft for a seller inquiry or customer review."""
+    draft_reply: str
+    grounded_sources: list[str] = Field(default_factory=list)
+    provider: str = "fallback"
+    model: str = "deterministic"
+    is_fallback: bool = False
+
+
 
 

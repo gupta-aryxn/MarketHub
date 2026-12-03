@@ -361,8 +361,8 @@ def get_ai_product_comparison(
                 system_prompt=sys_prompt,
                 user_prompt=user_prompt,
                 max_tokens=300,
-                primary_timeout_seconds=12.0,
-                fallback_timeout_seconds=12.0,
+                primary_timeout_seconds=15.0,
+                fallback_timeout_seconds=25.0,
             )
             raw_tags = parsed.get("tags") or {}
             raw_summary = str(parsed.get("summary") or "").strip()
@@ -485,12 +485,21 @@ def validate_ai_grounding(
     return cleaned_answer, validated_sources
 
 
-def _deterministic_qa_fallback(product: Product, question: str, reviews_count: int, store_name: str | None = None) -> tuple[str, list[str]]:
-    """Provide intelligent policy/catalog/spec-backed fallback answer when LLM is unavailable."""
+def _deterministic_qa_fallback(
+    product: Product,
+    question: str,
+    reviews_count: int,
+    store_name: str | None = None,
+    effective_price: float | None = None,
+    base_price: float | None = None,
+    discount_pct: int | None = None,
+    avg_rating: float | None = None,
+) -> tuple[str, list[str]]:
+    """Provide intelligent policy/catalog/spec/variant-backed fallback answer when LLM is unavailable."""
     q = question.lower()
 
     # 1. Return, refund, exchange policy
-    if any(w in q for w in ("return", "refund", "exchange", "cancel")):
+    if any(w in q for w in ("return", "refund", "exchange", "cancel", "wapas")):
         if product.is_returnable:
             days = product.return_window_days if product.return_window_days is not None else 7
             return f"This product is eligible for return within {days} days of delivery.", ["policy"]
@@ -501,39 +510,90 @@ def _deterministic_qa_fallback(product: Product, question: str, reviews_count: i
         if product.warranty_duration:
             details = f" ({product.warranty_details})" if product.warranty_details else ""
             return f"Warranty: {product.warranty_duration}{details}.", ["policy"]
-        return UNSPECIFIED_ANSWER, ["catalog"]
+        return "The seller has not specified warranty coverage for this product.", ["policy"]
 
     # 3. COD / Cash on delivery
-    if "cod" in q or "cash on delivery" in q:
-        msg = "Cash on Delivery (COD) is available for this product." if product.is_cod_eligible else "Cash on Delivery is not available for this product."
+    if any(w in q for w in ("cod", "cash on delivery", "cash")):
+        msg = (
+            "Cash on Delivery (COD) is available for this product."
+            if product.is_cod_eligible
+            else "Cash on Delivery is not available for this product."
+        )
         return msg, ["policy"]
 
     # 4. Stock & Availability
-    if any(w in q for w in ("stock", "available", "in stock", "units")):
+    if any(w in q for w in ("stock", "available", "in stock", "units", "milega")):
         qty = int(product.stock_quantity or 0)
         return (f"Currently in stock ({qty} units available)." if qty > 0 else "Currently out of stock."), ["catalog"]
 
-    # 5. Price & Cost
-    if any(w in q for w in ("price", "cost", "how much", "rate", "discount", "offer")):
-        return f"This product is priced at ₹{float(product.price):,.2f}.", ["catalog"]
+    # 5. Price, Cost & Active Offer
+    if any(w in q for w in ("price", "cost", "how much", "rate", "discount", "offer", "kitne", "daam")):
+        price_val = effective_price if effective_price is not None else float(product.price)
+        if base_price is not None and base_price > price_val and discount_pct:
+            return (
+                f"Currently priced at ₹{price_val:,.2f} ({discount_pct}% off from ₹{base_price:,.2f}).",
+                ["catalog"],
+            )
+        return f"This product is priced at ₹{price_val:,.2f}.", ["catalog"]
 
-    # 6. Direct specification matching if key present in specs
+    # 6. Variants (sizes, colors, options)
+    variants = [v for v in (getattr(product, "variants", None) or []) if getattr(v, "is_active", True)]
+    if variants and any(w in q for w in ("variant", "size", "color", "colour", "option", "available in")):
+        opts = []
+        for v in variants[:6]:
+            attrs = v.attributes if isinstance(v.attributes, dict) else {}
+            label = ", ".join(f"{k}: {val}" for k, val in attrs.items()) if attrs else (v.title or v.sku or "Option")
+            opts.append(f"{label} (₹{float(v.price):,.2f})")
+        return "Available options: " + "; ".join(opts) + ".", ["variants"]
+
+    # 7. Direct & keyword specification matching
     specs = product.specifications if isinstance(product.specifications, dict) else {}
     for spec_k, spec_v in specs.items():
         if spec_k.lower() in q and spec_v:
             return f"{spec_k.title()}: {spec_v}", ["specifications"]
 
-    # 7. Reviews & Feedback
-    if reviews_count > 0 and any(w in q for w in ("review", "rating", "good", "quality", "daily", "theek")):
-        return (
-            f"Based on the product listing: {product.description or product.name}. "
-            f"Check the {reviews_count} verified customer review(s) below for real buyer feedback."
-        ), ["description", "reviews"]
+    q_tokens = {t for t in re.findall(r"[a-z0-9]{3,}", q) if t not in {"what", "this", "that", "does", "have", "with", "from", "about", "kaisa", "batao"}}
+    if q_tokens and specs:
+        matched_specs = [
+            f"{k}: {v}"
+            for k, v in specs.items()
+            if v and any(tok in f"{k} {v}".lower() for tok in q_tokens)
+        ]
+        if matched_specs:
+            return "; ".join(matched_specs[:4]) + ".", ["specifications"]
 
-    # 8. Seller / Store
+    # 8. Description sentence matching for specific queries
+    desc = (product.description or "").strip()
+    if q_tokens and desc:
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", desc) if s.strip()]
+        matched_sents = [s for s in sentences if any(tok in s.lower() for tok in q_tokens)]
+        if matched_sents:
+            return " ".join(matched_sents[:2]), ["description"]
+
+    # 9. Reviews & Quality
+    if reviews_count > 0 and any(w in q for w in ("review", "rating", "good", "quality", "daily", "theek")):
+        rating_str = f" (avg {avg_rating}/5)" if avg_rating is not None else ""
+        return (
+            f"Rated across {reviews_count} customer review(s){rating_str}. "
+            f"{desc or product.name}",
+            ["description", "reviews"],
+        )
+
+    # 10. Seller / Store
     if any(w in q for w in ("seller", "store", "who sells")):
         if store_name:
             return f"This product is sold by {store_name} on MarketHub.", ["catalog"]
+
+    # 11. General / Open-ended product overview (English or Hinglish)
+    if any(w in q for w in ("about", "detail", "feature", "tell me", "overview", "describe", "kaisa", "batao", "kya hai", "summary")):
+        summary_parts = []
+        if desc:
+            summary_parts.append(desc)
+        if specs:
+            top_specs = ", ".join(f"{k}: {v}" for k, v in list(specs.items())[:4])
+            summary_parts.append(f"Key specs — {top_specs}.")
+        if summary_parts:
+            return " ".join(summary_parts), ["description", "specifications"] if specs else ["description"]
 
     return UNSPECIFIED_ANSWER, ["catalog"]
 
@@ -677,7 +737,9 @@ def ask_product_ai(db: Session, product_id: int, question: str) -> ProductAskAIR
         "   - TECHNICAL SPECIFICATION RULE: NEVER invent, fabricate, or guess exact technical specifications "
         "(e.g., mAh, battery capacity, fast charging wattage, exact screen sizes, RAM/storage, processor, IP rating, or certifications) "
         "if they are not explicitly present in 'verified_catalog_facts.specifications'.\n"
-        "   - If the customer asks for a technical specification that is missing from 'verified_catalog_facts.specifications', "
+        "   - Always check 'verified_catalog_facts.description', 'specifications', 'variants', and 'policy' before saying a detail is missing.\n"
+        "   - For open-ended questions (e.g., 'tell me about this', 'ye kaisa hai', 'key features'), give a clear, helpful summary using the available description, specifications, variants, price, and reviews.\n"
+        "   - If the customer asks for a specific technical specification that is missing from both 'specifications' and 'description', "
         "you MUST explicitly state: \"The seller has not provided [specification] in the catalog.\"\n"
         "2. SOURCE 2 - VERIFIED BUYER REVIEWS:\n"
         "   - Use 'verified_buyer_reviews' (average rating, review count, top reviews) when asked about real-world user satisfaction, fit, or daily quality.\n"
@@ -707,9 +769,9 @@ def ask_product_ai(db: Session, product_id: int, question: str) -> ProductAskAIR
         parsed, prov, _model, fb = llm.complete_json_with_fallback(
             system_prompt=sys_prompt,
             user_prompt=user_prompt,
-            max_tokens=400,
-            primary_timeout_seconds=12.0,
-            fallback_timeout_seconds=12.0,
+            max_tokens=450,
+            primary_timeout_seconds=15.0,
+            fallback_timeout_seconds=25.0,
         )
         ans = str(parsed.get("answer") or "").strip()
         raw_sources = parsed.get("sources") or []
@@ -728,7 +790,16 @@ def ask_product_ai(db: Session, product_id: int, question: str) -> ProductAskAIR
         logger.warning("Ask AI LLM fallback to deterministic for product %s: %s", product_id, err)
 
     if not answer_text:
-        answer_text, sources = _deterministic_qa_fallback(product, clean_q, len(top_reviews), store_name=store_name)
+        answer_text, sources = _deterministic_qa_fallback(
+            product,
+            clean_q,
+            len(top_reviews),
+            store_name=store_name,
+            effective_price=float(round(eff_p, 2)),
+            base_price=float(round(base_p, 2)),
+            discount_pct=int(round(disc_pct)) if disc_pct is not None else None,
+            avg_rating=avg_rating,
+        )
 
     return ProductAskAIResponse(
         product_id=product.id,

@@ -4,6 +4,7 @@ import { replyToSellerReview } from '../../services/sellerService'
 import { SellerNotification } from '../notifications/SellerNotification'
 import { useAutoDismissNotification } from '../../hooks/useAutoDismissNotification'
 import { formatDate } from '../../../../shared/utils/date'
+import { AIReplyCopilotBar } from './AIReplyCopilotBar'
 
 interface SellerReviewsTabProps {
   reviews?: CustomerReviewItem[]
@@ -828,6 +829,15 @@ export function SellerReviewsTab({
               >
                 Your Public Reply:
               </label>
+              <AIReplyCopilotBar
+                key={replyingReview.id}
+                targetType="review"
+                targetId={replyingReview.id}
+                defaultTone={Math.round(replyingReview.rating) <= 3 ? 'apologetic' : 'friendly'}
+                existingDraft={replyText}
+                disabled={isSubmittingReply}
+                onDraftReady={(draft) => setReplyText(draft)}
+              />
               <textarea
                 id="seller-review-reply-text"
                 rows={4}

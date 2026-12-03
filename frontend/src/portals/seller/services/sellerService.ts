@@ -56,6 +56,10 @@ import type {
   ShippingAnalyticsResponse,
   CustomerInsightsResponse,
   SellerAuditLogResponse,
+  SellerAIListingRequest,
+  SellerAIListingResponse,
+  SellerAIDraftReplyRequest,
+  SellerAIDraftReplyResponse,
 } from '../types'
 
 export class SellerApiError extends Error {
@@ -815,6 +819,24 @@ export async function endSellerOffer(id: number): Promise<SellerOfferItem> {
 export async function deleteSellerOffer(id: number): Promise<{ message: string }> {
   return authFetch<{ message: string }>(SELLER_ENDPOINTS.OFFER_ITEM(id), {
     method: 'DELETE',
+  })
+}
+
+export async function generateSellerListingDraft(
+  payload: SellerAIListingRequest
+): Promise<SellerAIListingResponse> {
+  return authFetch<SellerAIListingResponse>(SELLER_ENDPOINTS.GENERATE_AI_LISTING, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function draftSellerReply(
+  payload: SellerAIDraftReplyRequest
+): Promise<SellerAIDraftReplyResponse> {
+  return authFetch<SellerAIDraftReplyResponse>(SELLER_ENDPOINTS.DRAFT_AI_REPLY, {
+    method: 'POST',
+    body: JSON.stringify(payload),
   })
 }
 

@@ -180,6 +180,8 @@ export const SELLER_ENDPOINTS = {
   BULK_PRICE_PREVIEW: `${API_BASE_URL}/api/seller/products/bulk-price-preview`,
   PRODUCT_VARIANTS: (productId: number) => `${API_BASE_URL}/api/seller/products/${productId}/variants`,
   VARIANT_ITEM: (variantId: number) => `${API_BASE_URL}/api/seller/variants/${variantId}`,
+  GENERATE_AI_LISTING: `${API_BASE_URL}/api/seller/ai/generate-listing`,
+  DRAFT_AI_REPLY: `${API_BASE_URL}/api/seller/ai/draft-reply`,
 
   // Analytics
   ANALYTICS: (period = '30d', startDate?: string, endDate?: string) => {
