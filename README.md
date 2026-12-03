@@ -30,8 +30,8 @@ MarketHub is a full-stack, multi-vendor e-commerce marketplace built with **Reac
 - **Multi-Vendor Storefront:** Editorial storefront with dynamic homepage curation, trending/personalized discovery, deals, category browsing, public merchant storefronts (`/store`), product detail pages (PDPs) with variants, and buyer reviews.
 - **End-to-End Commerce:** Slide-over cart with quantity/stock synchronization, wishlist, address book, multi-vendor checkout with atomic `with_for_update()` inventory deduction, order tracking, cancellations, and return/pickup/refund workflows.
 - **Hybrid Search & AI:** Sub-50ms Meilisearch keyword/faceted search combined with dense vector semantic search (768-d embeddings), automatic PostgreSQL fallback, AI-assisted product Q&A and product comparison on PDPs, and an AI catalog enrichment pipeline.
-- **INR Localization (`₹`):** Consistent Indian Rupee (`₹`) formatting across storefronts, carts, orders, seller analytics, and admin KPIs via `src/utils/currency.ts` (`formatPrice`).
-- **Light & Dark Mode:** Instant, reload-free theme switching via `ThemeContext` (`localStorage['markethub_theme']`, `data-theme` attribute on `<html>`, and semantic CSS variables in `src/styles/variables.css`).
+- **INR Localization (`₹`):** Consistent Indian Rupee (`₹`) formatting across storefronts, carts, orders, seller analytics, and admin KPIs via `frontend/src/shared/utils/currency.ts` (`formatPrice`).
+- **Light & Dark Mode:** Instant, reload-free theme switching via `ThemeContext` (`localStorage['markethub_theme']`, `data-theme` attribute on `<html>`, and semantic CSS variables in `frontend/src/styles/variables.css`).
 
 ---
 
@@ -59,7 +59,7 @@ MarketHub enforces three isolated user roles:
 | **Search** | Meilisearch v1.12, PostgreSQL fallback search, transactional `SearchSyncOutbox` |
 | **AI & Embeddings** | Groq API (`openai/gpt-oss-120b` default), Local Ollama (`qwen3:4b` LLM fallback, `nomic-embed-text:latest` 768-d embeddings) |
 | **Auth & Email** | Argon2id (`pwdlib` / `argon2-cffi`), PyJWT (`HS256`), Google OAuth 2.0 (`google-auth`), Brevo SMTP (`aiosmtplib`) |
-| **Testing** | Pytest, `pytest-asyncio`, TypeScript compiler (`tsc -b`), Vite build, ESLint |
+| **Testing & CI** | Pytest, `pytest-asyncio`, Ruff, TypeScript compiler (`tsc -b`), Vite build, ESLint, GitHub Actions |
 
 ---
 
@@ -115,16 +115,22 @@ MarketHub enforces three isolated user roles:
 
 ```text
 MarketHub/
+├── .github/
+│   └── workflows/
+│       ├── backend-ci.yml              # Ruff lint, app import, pytest collection & unit tests
+│       └── frontend-ci.yml             # ESLint, TypeScript check & Vite production build
 ├── frontend/
 │   ├── src/
-│   │   ├── App.tsx                     # Main SPA orchestrator, auth/role guards, modal state
-│   │   ├── main.tsx                    # React DOM root entrypoint
-│   │   ├── modules/                    # Feature-oriented modules
+│   │   ├── app/
+│   │   │   └── App.tsx                 # Main SPA orchestrator, auth/role guards, modal state
+│   │   ├── portals/                    # Role-based portal surfaces
 │   │   │   ├── storefront/             # Buyer catalog, PDP, cart, checkout, orders, wishlist
 │   │   │   ├── seller/                 # Seller onboarding, dashboard, inventory, offers, analytics
-│   │   │   ├── admin/                  # Admin portal, moderation, categories, settings, logs
-│   │   │   └── shared/                 # Auth, user/support services, ThemeContext, shared UI/utils
-│   │   └── styles/                     # variables.css, global.css, component stylesheets
+│   │   │   └── admin/                  # Admin portal, moderation, categories, settings, logs
+│   │   ├── shared/                     # Auth, user/support services, ThemeContext, shared UI/utils
+│   │   ├── styles/                     # variables.css, global.css, component stylesheets
+│   │   └── main.tsx                    # React DOM root entrypoint
+│   ├── tests/                          # Frontend unit & integration tests
 │   ├── public/                         # Static assets (favicon.svg)
 │   ├── index.html                      # SPA HTML entry point
 │   ├── package.json / package-lock.json
@@ -132,30 +138,33 @@ MarketHub/
 │   ├── Dockerfile                      # Multi-stage frontend image (dev + nginx prod)
 │   └── nginx.conf                      # Production SPA & API reverse-proxy config
 ├── backend/
-│   ├── main.py                         # FastAPI app bootstrap, CORS, SlowAPI, static mounts, workers
 │   ├── app/
-│   │   ├── main.py                     # ASGI re-export alias (uvicorn app.main:app)
+│   │   ├── main.py                     # Canonical ASGI entrypoint (uvicorn app.main:app)
 │   │   ├── api/
 │   │   │   ├── router.py               # Central router mounting 19 domain routers
 │   │   │   └── routes/                 # Domain endpoints (auth, products, orders, seller, admin, search, etc.)
 │   │   ├── core/                       # config.py, dependencies.py, search.py, security.py, auth.py
 │   │   ├── db/session.py               # SQLAlchemy engine, SessionLocal, Base, get_db
-│   │   ├── models/                     # 12 SQLAlchemy model modules
-│   │   ├── schemas/                    # 14 Pydantic v2 schema modules
-│   │   ├── services/                   # 27 domain services (cart, order, enrichment, embeddings, trending, AI)
+│   │   ├── models/                     # SQLAlchemy ORM models
+│   │   ├── schemas/                    # Pydantic v2 schemas
+│   │   ├── services/                   # Domain services (cart, order, enrichment, embeddings, trending, AI)
 │   │   ├── workers/                    # search_sync_worker.py, ranking_worker.py
-│   │   ├── integrations/               # notifications.py, email_templates.py (Brevo SMTP)
+│   │   ├── integrations/               # notifications.py, email_templates.py (Brevo SMTP), shipping_providers.py
 │   │   └── search/                     # meilisearch_client, product_document, visibility, embeddings, taxonomy, search services
 │   ├── cli/                            # publish_enrichment_drafts, reindex/reconcile_meilisearch, generate_embeddings, create_admin, seed_*
+│   ├── scripts/                        # Catalog enhancement, audit & verification scripts
 │   ├── alembic/                        # Alembic config & versions/ (0001–0028 + return pickup tracking)
 │   ├── tests/                          # Unified backend unit, integration & regression test suite
 │   ├── Dockerfile
-│   ├── requirements.txt
-│   └── *.py                            # Backward-compatible root shims (models, database, schemas, CLI entrypoints)
-├── scripts/                            # Catalog enhancement & verification helper scripts
-├── docker-compose.yml                  # Development stack (Postgres, Meilisearch, Backend, Frontend)
-├── docker-compose.prod.yml             # Production stack (Nginx SPA + isolated private data tier)
-├── pytest.ini                          # Pytest discovery (testpaths = backend/tests, pythonpath = backend)
+│   ├── pyproject.toml                  # Pytest, Ruff & Mypy configuration
+│   └── requirements.txt
+├── infrastructure/
+│   ├── docker/
+│   │   ├── docker-compose.yml          # Development stack (Postgres, Meilisearch, Backend, Frontend)
+│   │   └── docker-compose.prod.yml     # Production stack (Nginx SPA + isolated private data tier)
+│   └── postgres/
+│       └── 01_init.sql                 # Initial PostgreSQL bootstrap dump
+├── .env.example
 └── README.md
 ```
 
@@ -207,7 +216,9 @@ Key variables (never commit real `.env` files):
 
 ## 8. Docker Setup & Deployment (Recommended)
 
-### Development Stack (`docker-compose.yml`)
+### Development Stack (`infrastructure/docker/docker-compose.yml`)
+
+Add `COMPOSE_FILE=infrastructure/docker/docker-compose.yml` to `.env` (or pass `-f infrastructure/docker/docker-compose.yml --env-file .env`):
 
 ```bash
 # Build and start all services (Postgres, Meilisearch, Backend, Frontend)
@@ -225,16 +236,16 @@ docker compose logs -f backend
 - PostgreSQL 17: `localhost:5433` (internal `postgres:5432`)
 - Meilisearch: `http://localhost:7700`
 
-> **Volume Safety:** `docker compose down` stops containers while preserving named volumes (`markethub_postgres_data`, `markethub_meilisearch_data`, `uploads_data`). Only use `docker compose down -v` if you intend to wipe all database and search index volumes.
+> **Volume Safety:** `docker compose down` stops containers while preserving named volumes (`markethub_postgres_data`, `markethub_meilisearch_data`, `markethub_uploads_data`). Only use `docker compose down -v` if you intend to wipe all database and search index volumes.
 
-### Production Stack (`docker-compose.prod.yml`)
-- Serves the built React SPA via Nginx (`nginx.conf`), reverse-proxying `/api/` and `/uploads/` to the backend.
+### Production Stack (`infrastructure/docker/docker-compose.prod.yml`)
+- Serves the built React SPA via Nginx (`frontend/nginx.conf`), reverse-proxying `/api/` and `/uploads/` to the backend.
 - Keeps PostgreSQL and Meilisearch on an isolated internal network (`markethub-network-prod`) with no public host ports.
 
 ```bash
-docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml up -d
-docker compose -f docker-compose.prod.yml ps
+docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env build
+docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env up -d
+docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env ps
 ```
 
 ---
@@ -248,7 +259,7 @@ python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 ### Frontend
@@ -274,17 +285,17 @@ docker compose exec backend alembic revision --autogenerate -m "describe_changes
 
 ### Initial Admin Bootstrap
 ```bash
-docker compose exec backend python create_admin.py
+docker compose exec backend python -m cli.create_admin
 ```
 
 ### PostgreSQL Backup & Restore (Docker)
 ```bash
 # Create backup
 docker compose exec postgres pg_dump -U postgres -d markethub -F c -b -v -f /tmp/backup.dump
-docker compose cp postgres:/tmp/backup.dump ./backups/postgres_docker_backup.dump
+docker compose cp postgres:/tmp/backup.dump ./infrastructure/postgres/postgres_docker_backup.dump
 
 # Restore plain SQL dump
-docker compose exec -T postgres psql -U postgres -d markethub < ./backups/postgres_backup_pre_docker.sql
+docker compose exec -T postgres psql -U postgres -d markethub < ./infrastructure/postgres/01_init.sql
 ```
 
 ---
@@ -302,12 +313,12 @@ docker compose exec -T postgres psql -U postgres -d markethub < ./backups/postgr
 ## 12. Search, Meilisearch, Embeddings & AI Architecture
 
 - **Meilisearch Sync & Maintenance:**
-  - `backend/search_sync.py` enqueues `SYNC_PRODUCT`, `REMOVE_PRODUCT`, `SYNC_SELLER`, and `RECONCILE_PRODUCTS` into `search_sync_outbox`.
-  - On startup, `backend/main.py` initializes the `products` index and auto-reindexes if empty.
+  - `backend/app/search/search_sync.py` enqueues `SYNC_PRODUCT`, `REMOVE_PRODUCT`, `SYNC_SELLER`, and `RECONCILE_PRODUCTS` into `search_sync_outbox`.
+  - On startup, `backend/app/main.py` initializes the `products` index and auto-reindexes if empty.
   - Manual reindex / reconciliation CLIs:
     ```bash
-    docker compose exec backend python reindex_meilisearch.py
-    docker compose exec backend python reconcile_meilisearch.py
+    docker compose exec backend python -m cli.reindex_meilisearch
+    docker compose exec backend python -m cli.reconcile_meilisearch
     ```
 - **Semantic Embeddings (`product_embeddings`):**
   - `backend/app/services/embedding_service.py` builds canonical product text (`prepare_product_text`), hashes it with SHA-256 (`compute_content_hash`), and generates 768-d vectors via Ollama `nomic-embed-text:latest` (`http://host.docker.internal:11434` inside Docker).
@@ -327,25 +338,25 @@ MarketHub includes a three-phase AI catalog enrichment pipeline backed by `produ
 2. **Phase 2 — Batch Staging (`app/services/enrich_catalog_batch.py`):**
    - Stages drafts into `product_enrichment_drafts` without modifying live `products`.
    - Supports `--batch-size`, `--limit`, `--category-id`, `--dry-run`, `--throttle`, and `--no-resume`.
-3. **Phase 3 — Controlled Publishing & Rollback (`backend/publish_enrichment_drafts.py`):**
+3. **Phase 3 — Controlled Publishing & Rollback (`backend/cli/publish_enrichment_drafts.py`):**
    - Auto-publishes **only** `PENDING_REVIEW` + `PASSED` drafts (`CATALOG_BASED_AI` and `EXTERNAL_RESEARCH`).
    - Hard-blocks `FAILED` and `MANUAL_REVIEW` drafts and skips `WARNING` drafts.
    - Updates `products.description` and merges non-conflicting technical `specifications` (filtering out commerce/metadata keys) per product; never modifies `price`, `stock_quantity`, `is_active`, or `moderation_status`.
    - Marks published drafts `APPROVED`, enqueues `SYNC_PRODUCT` in `search_sync_outbox`, and refreshes `product_embeddings` when `content_hash` changes.
    ```bash
-   docker compose exec backend python publish_enrichment_drafts.py --dry-run
-   docker compose exec backend python publish_enrichment_drafts.py --batch-size 100
-   docker compose exec backend python publish_enrichment_drafts.py --rollback --limit 50
+   docker compose exec backend python -m cli.publish_enrichment_drafts --dry-run
+   docker compose exec backend python -m cli.publish_enrichment_drafts --batch-size 100
+   docker compose exec backend python -m cli.publish_enrichment_drafts --rollback --limit 50
    ```
 
 ---
 
 ## 14. Background Workers & Integrations
 
-- **Embedded Workers (started in `backend/main.py` unless `TESTING` / `pytest` is active):**
+- **Embedded Workers (started in `backend/app/main.py` unless `TESTING` / `pytest` is active):**
   - `EmbeddedSearchSyncWorkerThread` (`ENABLE_EMBEDDED_SEARCH_WORKER=true`): Polls `search_sync_outbox` every `1.0s` (`batch_size=20`) using `FOR UPDATE SKIP LOCKED`.
-  - `EmbeddedHomepageRankingWorkerThread` (`ENABLE_EMBEDDED_RANKING_WORKER=true`): Refreshes `homepage_rankings_cache` periodically (`ranking_worker.py`).
-- **Email Delivery:** Brevo SMTP (`aiosmtplib`) via `backend/notifications.py` and `backend/email_templates.py` with graceful fallback and retry tracking.
+  - `EmbeddedHomepageRankingWorkerThread` (`ENABLE_EMBEDDED_RANKING_WORKER=true`): Refreshes `homepage_rankings_cache` periodically (`app/workers/ranking_worker.py`).
+- **Email Delivery:** Brevo SMTP (`aiosmtplib`) via `backend/app/integrations/notifications.py` and `backend/app/integrations/email_templates.py` with graceful fallback and retry tracking.
 
 ---
 
@@ -358,17 +369,23 @@ npm run lint
 npm run build
 ```
 
-### Backend Automated Test Suite (`pytest.ini`: `backend/tests/`)
+### Backend Lint & Automated Test Suite (`backend/pyproject.toml`)
 ```bash
-# Run full suite inside Docker
-docker compose exec backend pytest -v
-
-# Run locally from repository root
+# Run Ruff lint & tests locally from backend/
+cd backend
+ruff check app tests
 pytest -v
+
+# Run inside Docker
+docker compose exec backend pytest -v
 
 # Targeted Phase 2 & Phase 3 enrichment + publishing suite
 docker compose exec backend pytest tests/test_phase3_enrichment_publisher.py tests/test_phase2_enrichment_suite.py tests/test_product_enrichment.py -q
 ```
+
+### Continuous Integration (GitHub Actions)
+- **[.github/workflows/backend-ci.yml](.github/workflows/backend-ci.yml):** Runs Ruff lint (`ruff check app tests`), FastAPI app import & pytest collection, and core unit tests on push/PR to `main` and `develop`.
+- **[.github/workflows/frontend-ci.yml](.github/workflows/frontend-ci.yml):** Runs ESLint (`npm run lint`), TypeScript check (`tsc -b`), and Vite production build (`npm run build`).
 
 ---
 
