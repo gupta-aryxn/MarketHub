@@ -103,7 +103,20 @@ class ProductEnrichmentValidator:
         # ---------------------------------------------------------------------
         is_apple = "iphone" in product.name.lower() or "apple" in verified_text
         if is_apple:
-            for forbidden_os in ("cleanos", "android", "oxygenos", "miui", "hyperos", "in-display fingerprint"):
+            for forbidden_os in (
+                "cleanos",
+                "android",
+                "oxygenos",
+                "miui",
+                "hyperos",
+                "in-display fingerprint",
+                "super amoled",
+                "amoled",
+                "octa-core",
+                "octacore",
+                "turbo charge",
+                "os upgrades",
+            ):
                 if forbidden_os in desc.lower() and forbidden_os not in verified_text:
                     errors.append(f"Ecosystem Contradiction: Found '{forbidden_os}' on an Apple product.")
 

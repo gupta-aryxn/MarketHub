@@ -20,6 +20,7 @@ from app.models.support import SupportQuery
 from app.services.llm_provider import LLMProviderError, get_llm_manager
 from app.services.product_enrichment_service import EnrichedProductPayload
 from app.services.product_enrichment_validator import ProductEnrichmentValidator
+from app.services.product_research_service import ProductResearchService, ResearchResult
 
 logger = logging.getLogger("markethub.seller_ai")
 
@@ -74,29 +75,66 @@ def _sanitize_specs_dict(raw_specs: Any) -> Dict[str, str]:
     return cleaned
 
 
+_APPLE_CONTRADICTION_TERMS = (
+    "cleanos",
+    "android",
+    "oxygenos",
+    "miui",
+    "hyperos",
+    "in-display fingerprint",
+    "super amoled",
+    "amoled",
+    "octa-core",
+    "octacore",
+    "turbo charge",
+    "os upgrades",
+)
+
+
+def _has_ecosystem_contradiction(title: str, text: Optional[str]) -> bool:
+    """Return True when an existing draft clearly contradicts the product title's ecosystem."""
+    if not text:
+        return False
+    t_lower = (title or "").lower()
+    txt_lower = text.lower()
+    if "iphone" in t_lower or "apple" in t_lower or "macbook" in t_lower or "ipad" in t_lower:
+        return any(term in txt_lower for term in _APPLE_CONTRADICTION_TERMS)
+    return False
+
+
 def _deterministic_listing_fallback(
     title: str,
     category_name: str,
     brand_or_material: Optional[str],
     notes: Optional[str],
     existing_description: Optional[str] = None,
+    research_result: Optional[ResearchResult] = None,
 ) -> tuple[str, Dict[str, str]]:
     """Build a structured, strictly grounded listing draft when LLM providers are unavailable."""
     specs: Dict[str, str] = {"Category": category_name}
     bullets: list[str] = []
 
+    if research_result and research_result.is_successful and research_result.verified_facts:
+        for k, v in list(research_result.verified_facts.items())[:8]:
+            specs[str(k)] = str(v)
+            if len(bullets) < 4:
+                bullets.append(f"• {k}: {v}")
+
     if brand_or_material and brand_or_material.strip():
         bm = brand_or_material.strip()
         specs["Material / Brand"] = bm
-        bullets.append(f"• Material / Brand: {bm}")
+        if len(bullets) < 4:
+            bullets.append(f"• Material / Brand: {bm}")
 
     if notes and notes.strip():
         for raw_pt in re.split(r"[;\n]+", notes.strip()):
             pt = raw_pt.strip(" •-*")
-            if pt:
+            if pt and len(bullets) < 4:
                 bullets.append(f"• {pt}")
 
-    if existing_description and len(existing_description.strip()) >= 40 and not bullets:
+    if research_result and research_result.is_successful and research_result.verified_facts:
+        hook = f"{title} — engineered with verified specifications under {category_name}."
+    elif existing_description and len(existing_description.strip()) >= 40 and not bullets:
         hook = existing_description.strip()
     else:
         hook = f"{title} — thoughtfully curated under {category_name} for reliable everyday use."
@@ -128,10 +166,31 @@ def generate_seller_listing_draft(
     tone_instruction = _TONE_GUIDANCE[clean_tone]
     base_specs = dict(existing_specifications or {})
 
+    # Perform live product-name research so branded/named products (e.g., iPhone 18 Pro)
+    # get verified specs grounded by Product Title instead of relying on stale/wrong seller drafts.
+    research_result: Optional[ResearchResult] = None
+    try:
+        lookup_product = Product(id=0, name=clean_title, specifications=base_specs)
+        research_result = ProductResearchService.research_product(lookup_product, allow_live_search=True)
+    except Exception as exc:
+        logger.warning("Product-name research skipped due to error (%s).", exc)
+
+    has_verified_research = bool(
+        research_result and research_result.is_successful and research_result.verified_facts
+    )
+    has_conflicts = bool(research_result and research_result.conflicting_facts)
+    effective_existing_desc = (
+        None
+        if (clean_existing_desc and (_has_ecosystem_contradiction(clean_title, clean_existing_desc) or has_conflicts))
+        else clean_existing_desc
+    )
+
     mode_instruction = (
-        "Improve and polish the seller's existing description into a clearer, higher-converting listing while preserving all factual details."
-        if clean_existing_desc
-        else "Write a fresh, conversion-ready product description from the seller's title, category, and notes."
+        "Improve and polish the seller's existing description into a clearer, higher-converting listing. "
+        "CRITICAL: Cross-check the existing description against the Product Title and Verified Researched Specifications (if provided). "
+        "If the existing description contains wrong, contradictory, or unrelated product details, replace and correct them to match the Product Title and verified facts instead of preserving inaccuracies."
+        if effective_existing_desc
+        else "Write a fresh, conversion-ready product description from the Product Title, Verified Researched Specifications (if provided), category, and seller notes."
     )
 
     system_prompt = (
@@ -141,17 +200,23 @@ def generate_seller_listing_draft(
         "Output a valid JSON object with exact keys:\n"
         '  "description": string (200 to 850 characters, formatted for scannability:\n'
         "    - Start with 1 crisp opening sentence explaining what the product is and its main benefit.\n"
-        "    - Follow with 3-4 short bullet points starting with '• ' covering key features, material, or usage.\n"
+        "    - Follow with 3-4 short bullet points starting with '• ' covering key features, specs, material, or usage.\n"
         "    - End with 1 brief care/usage note if relevant.\n"
-        "    - STRICT GROUNDING: Do NOT invent battery mAh, wattage, display sizes, warranties, return windows, or banned superlatives like 'lifetime warranty' or 'indestructible'.),\n"
-        '  "specifications": object (3 to 8 clean key-value string pairs such as Material, Fit, Finish, Dimensions, Usage, Care — strictly grounded in the seller input).\n'
+        "    - STRICT GROUNDING: Base technical specs (display size, processor, camera, battery mAh, wattage, materials, etc.) ONLY on Verified Researched Specifications (when provided) or verified seller input. Do NOT invent unverified numbers, warranties, return windows, or banned superlatives like 'lifetime warranty' or 'indestructible'.),\n"
+        '  "specifications": object (3 to 8 clean key-value string pairs such as Display, Processor, Camera, Material, Fit, Finish, Dimensions, Usage — strictly grounded in Verified Researched Specifications or seller input).\n'
+    )
+    researched_specs_block = (
+        json.dumps(research_result.verified_facts, ensure_ascii=False)
+        if has_verified_research and research_result is not None
+        else "None"
     )
     user_prompt = (
         f"Product Title: {clean_title}\n"
         f"Category: {clean_category}\n"
-        f"Brand / Material: {clean_brand_mat or 'Not provided'}\n"
+        f"Brand / Material: {clean_brand_mat or (research_result.exact_brand if has_verified_research and research_result else 'Not provided')}\n"
+        f"Verified Researched Specifications (from Product Title): {researched_specs_block}\n"
         f"Seller Notes: {clean_notes or 'None'}\n"
-        f"Existing Description to Improve: {clean_existing_desc or 'None'}\n"
+        f"Existing Description to Improve (verify against Product Title): {effective_existing_desc or 'None'}\n"
         f"Existing Specifications: {base_specs or 'None'}\n"
         "Return ONLY valid JSON."
     )
@@ -184,7 +249,8 @@ def generate_seller_listing_draft(
             category_name=clean_category,
             brand_or_material=clean_brand_mat,
             notes=clean_notes,
-            existing_description=clean_existing_desc,
+            existing_description=effective_existing_desc,
+            research_result=research_result,
         )
         if not raw_specs:
             raw_specs = fallback_specs
@@ -192,9 +258,9 @@ def generate_seller_listing_draft(
         model_used = "deterministic"
         is_fallback = True
 
-    # Build transient product record with all seller-provided ground truth for 9-vector validation
+    # Build transient product record with verified seller-provided ground truth (never trust unverified existing_description)
     ground_truth_desc = " ".join(
-        p for p in [clean_brand_mat or "", clean_notes or "", clean_existing_desc or ""] if p
+        p for p in [clean_brand_mat or "", clean_notes or ""] if p
     ).strip()
     transient_product = Product(
         name=clean_title,
@@ -210,6 +276,7 @@ def generate_seller_listing_draft(
     outcome = ProductEnrichmentValidator.validate_enrichment(
         product=transient_product,
         payload=payload,
+        research_result=research_result,
     )
 
     return {

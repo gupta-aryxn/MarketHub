@@ -185,9 +185,22 @@ def test_classification_sample_placeholder_quarantine():
 # =============================================================================
 
 def test_research_verified_manufacturer_matching():
-    """Verify authentic manufacturer specs are retrieved with source citations."""
+    """Verify authentic specs are retrieved via live research with source citations."""
+    from unittest.mock import MagicMock, patch
+
     p = Product(id=45, name="Iphone 15 Pro", category_id=1)
-    res = ProductResearchService.research_product(p)
+    live_payload = {
+        "found": True,
+        "brand": "Apple",
+        "model": "iPhone 15 Pro",
+        "specs": {
+            "Processor": "A17 Pro chip",
+            "Display": "6.1-inch Super Retina XDR OLED",
+        },
+        "sources": [{"url": "https://www.apple.com/iphone-15-pro/specs/", "title": "Apple iPhone 15 Pro"}],
+    }
+    with patch("app.services.product_research_service._live_research_via_wikipedia_and_llm", return_value=live_payload):
+        res = ProductResearchService.research_product(p, allow_live_search=True)
     assert res.is_successful is True
     assert res.exact_brand == "Apple"
     assert len(res.citations) == 1

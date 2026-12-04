@@ -341,3 +341,168 @@ def test_seller_ai_draft_reply_endpoint_auth_and_success():
         assert body["grounded_sources"] == ["policy"]
     finally:
         app.dependency_overrides.pop(get_current_approved_seller, None)
+
+
+def test_live_product_research_via_wikipedia_and_llm():
+    from app.models.product import Product
+    from app.services.product_research_service import ProductResearchService
+
+    search_resp = MagicMock()
+    search_resp.status_code = 200
+    search_resp.json.return_value = {
+        "query": {"search": [{"pageid": 12345, "title": "iPhone 17 Pro"}]}
+    }
+    extract_resp = MagicMock()
+    extract_resp.status_code = 200
+    extract_resp.json.return_value = {
+        "query": {
+            "pages": {
+                "12345": {
+                    "extract": (
+                        "The iPhone 17 Pro is a flagship smartphone by Apple featuring a 6.3-inch Super Retina XDR OLED "
+                        "display, A19 Pro chip, and a triple 48MP Pro camera system running iOS."
+                    )
+                }
+            }
+        }
+    }
+
+    mock_manager = MagicMock()
+    mock_manager.complete_json_with_fallback.return_value = (
+        {
+            "found": True,
+            "brand": "Apple",
+            "model": "iPhone 17 Pro",
+            "specs": {
+                "Display": "6.3-inch Super Retina XDR OLED",
+                "Processor": "A19 Pro chip",
+                "Operating System": "iOS",
+            },
+        },
+        "groq",
+        "openai/gpt-oss-120b",
+        False,
+    )
+
+    with (
+        patch("app.services.product_research_service.httpx.get", side_effect=[search_resp, extract_resp]) as mock_get,
+        patch("app.services.llm_provider.get_llm_manager", return_value=mock_manager),
+    ):
+        res = ProductResearchService.research_product(
+            Product(id=0, name="iPhone 17 Pro"),
+            allow_live_search=True,
+        )
+
+    assert mock_get.call_count == 2
+    assert res.is_successful is True
+    assert res.status == "VERIFIED"
+    assert res.exact_brand == "Apple"
+    assert res.verified_facts["Processor"] == "A19 Pro chip"
+    assert len(res.citations) == 1
+    assert res.citations[0].domain == "en.wikipedia.org"
+
+
+def test_generate_seller_listing_draft_discards_contradictory_apple_description():
+    from app.services.product_research_service import ResearchResult
+
+    unavailable_research = ResearchResult(
+        product_id=0,
+        exact_brand="iPhone",
+        exact_model="iPhone 18 Pro",
+        is_successful=False,
+        status="UNAVAILABLE",
+    )
+
+    mock_manager = MagicMock()
+    mock_manager.complete_json_with_fallback.return_value = (
+        {
+            "description": (
+                "Apple iPhone 18 Pro delivers flagship iOS performance in a sleek Pro design.\n\n"
+                "• Designed for seamless everyday multitasking and pro mobile workflows\n"
+                "• Built for flagship photography and crisp visual clarity"
+            ),
+            "specifications": {"Brand": "Apple", "Model": "iPhone 18 Pro", "Operating System": "iOS"},
+        },
+        "groq",
+        "openai/gpt-oss-120b",
+        False,
+    )
+
+    wrong_android_desc = (
+        "Its 6.7-inch Super AMOLED display, octa-core processor, 5000 mAh battery, "
+        "and 67 W Turbo Charge with three years of OS upgrades."
+    )
+
+    with (
+        patch("app.services.seller_ai_service.ProductResearchService.research_product", return_value=unavailable_research),
+        patch("app.services.seller_ai_service.get_llm_manager", return_value=mock_manager),
+    ):
+        res = generate_seller_listing_draft(
+            title="iPhone 18 Pro",
+            category_name="Smartphones",
+            existing_description=wrong_android_desc,
+            tone="balanced",
+        )
+
+    assert res["validation_status"] == "PASSED"
+    call_kwargs = mock_manager.complete_json_with_fallback.call_args.kwargs
+    assert "Super AMOLED" not in call_kwargs["user_prompt"]
+    assert "Existing Description to Improve (verify against Product Title): None" in call_kwargs["user_prompt"]
+
+
+def test_generate_seller_listing_draft_uses_product_research_and_replaces_wrong_description():
+    from app.services.product_research_service import ResearchResult
+
+    researched = ResearchResult(
+        product_id=0,
+        exact_brand="Apple",
+        exact_model="iPhone 18 Pro",
+        is_successful=True,
+        status="VERIFIED",
+        verified_facts={
+            "Display": "6.3-inch Super Retina XDR OLED",
+            "Processor": "A20 Pro chip",
+            "Chassis Material": "Titanium",
+        },
+    )
+
+    mock_manager = MagicMock()
+    mock_manager.complete_json_with_fallback.return_value = (
+        {
+            "description": (
+                "Apple iPhone 18 Pro delivers flagship performance with its A20 Pro chip.\n\n"
+                "• 6.3-inch Super Retina XDR OLED display\n"
+                "• Durable Titanium chassis\n"
+                "• Designed for pro-grade mobile photography and everyday speed"
+            ),
+            "specifications": {
+                "Display": "6.3-inch Super Retina XDR OLED",
+                "Processor": "A20 Pro chip",
+                "Material": "Titanium",
+            },
+        },
+        "groq",
+        "openai/gpt-oss-120b",
+        False,
+    )
+
+    with (
+        patch("app.services.seller_ai_service.ProductResearchService.research_product", return_value=researched) as mock_research,
+        patch("app.services.seller_ai_service.get_llm_manager", return_value=mock_manager),
+    ):
+        res = generate_seller_listing_draft(
+            title="iPhone 18 Pro",
+            category_name="Smartphones",
+            existing_description="Generic wooden coffee table with 4 legs.",
+            tone="technical",
+        )
+
+    assert mock_research.called
+    assert mock_research.call_args.kwargs.get("allow_live_search") is True
+    assert res["validation_status"] == "PASSED"
+    assert res["errors"] == []
+    assert "6.3-inch" in res["description"]
+    assert "A20 Pro" in res["description"]
+    call_kwargs = mock_manager.complete_json_with_fallback.call_args.kwargs
+    assert "A20 Pro chip" in call_kwargs["user_prompt"]
+    assert "replace and correct them to match the Product Title" in call_kwargs["system_prompt"]
