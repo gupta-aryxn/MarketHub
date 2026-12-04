@@ -16,12 +16,12 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-markethub}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-postgres_prod_secure_password}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
     volumes:
       - postgres_data_prod:/var/lib/postgresql/data
       - ../postgres/01_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-markethub}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-markethub}" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -39,11 +39,11 @@ services:
     environment:
       MEILI_NO_ANALYTICS: "true"
       MEILI_ENV: "production"
-      MEILI_MASTER_KEY: "${MEILI_MASTER_KEY:-masterKey1234567890MarketHubSecureKeyProd}"
+      MEILI_MASTER_KEY: "${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}"
     volumes:
       - meilisearch_data_prod:/meili_data
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:7700/health || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:7700/health || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -68,9 +68,9 @@ services:
     env_file:
       - ../../backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_prod_secure_password}@postgres:5432/${POSTGRES_DB:-markethub}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD_URL_ENCODED:?POSTGRES_PASSWORD_URL_ENCODED is required}@postgres:5432/${POSTGRES_DB:-markethub}
       MEILI_HOST: http://meilisearch:7700
-      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-masterKey1234567890MarketHubSecureKeyProd}
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
       MEILI_INDEX: ${MEILI_INDEX:-products}
       ENABLE_MEILISEARCH_AUTO_INIT: "true"
       ENABLE_SEMANTIC_SEARCH: "true"
@@ -81,13 +81,13 @@ services:
       LLM_MAIN_PROVIDER: ${LLM_MAIN_PROVIDER:-groq}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:-production_jwt_secret_key_minimum_32_characters_long_markethub}"
-      SECRET_KEY: "${SECRET_KEY:-production_jwt_secret_key_minimum_32_characters_long_markethub}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}"
+      SECRET_KEY: "${SECRET_KEY:?SECRET_KEY is required}"
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 60
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80}
-      ENABLE_EMBEDDED_SEARCH_WORKER: "true"
-      ENABLE_EMBEDDED_RANKING_WORKER: "true"
+      ENABLE_EMBEDDED_SEARCH_WORKER: "${ENABLE_EMBEDDED_SEARCH_WORKER:-true}"
+      ENABLE_EMBEDDED_RANKING_WORKER: "${ENABLE_EMBEDDED_RANKING_WORKER:-true}"
       BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
       BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-noreply@markethub.com}
@@ -99,7 +99,7 @@ services:
     expose:
       - "8000"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8000/ || exit 1" ]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -125,7 +125,7 @@ services:
     ports:
       - "${FRONTEND_PROD_PORT:-80}:80"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:80/healthz || exit 1"]
+      test: [ "CMD-SHELL", "curl -f http://localhost:80/healthz || exit 1" ]
       interval: 20s
       timeout: 5s
       retries: 3

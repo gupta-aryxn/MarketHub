@@ -11,8 +11,9 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, Query, UploadFile, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.responses import FileResponse
 
@@ -224,6 +225,7 @@ def format_order_response(order: Order, db: Session) -> OrderResponse:
 def create_customer_order(
     payload: OrderCreateRequest,
     background_tasks: BackgroundTasks = None,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -233,6 +235,17 @@ def create_customer_order(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Order placement is restricted to customer accounts with the BUYER role.",
         )
+
+    raw_idem_key = (idempotency_key or payload.idempotency_key or "").strip()
+    scoped_idem_key = f"{current_user.id}:{raw_idem_key}"[:128] if raw_idem_key else None
+    if scoped_idem_key:
+        existing_order = (
+            db.query(Order)
+            .filter(Order.idempotency_key == scoped_idem_key, Order.buyer_id == current_user.id)
+            .first()
+        )
+        if existing_order:
+            return format_order_response(existing_order, db)
 
     # 1. Resolve Shipping Address
     formatted_address = ""
@@ -362,6 +375,7 @@ def create_customer_order(
     # 5. Create Parent Order
     new_order = Order(
         order_number=order_num,
+        idempotency_key=scoped_idem_key,
         buyer_id=current_user.id,
         customer_name=customer_name,
         customer_email=current_user.email,
@@ -477,7 +491,19 @@ def create_customer_order(
 
     for product_id in sorted(changed_product_ids):
         search_sync.enqueue_product_sync(db, product_id)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if scoped_idem_key:
+            existing_order = (
+                db.query(Order)
+                .filter(Order.idempotency_key == scoped_idem_key, Order.buyer_id == current_user.id)
+                .first()
+            )
+            if existing_order:
+                return format_order_response(existing_order, db)
+        raise
     db.refresh(new_order)
 
     # 9. Schedule Post-Commit Order Notifications (Buyer Confirmation & Seller Alerts)

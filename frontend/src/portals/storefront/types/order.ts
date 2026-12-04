@@ -110,6 +110,7 @@ export interface OrderCreatePayload {
   payment_method?: 'COD' | 'PREPAID_PENDING' | string
   direct_buy_item?: DirectBuyItem | null
   customer_notes?: string
+  idempotency_key?: string
 }
 
 export interface OrderItemPublic {

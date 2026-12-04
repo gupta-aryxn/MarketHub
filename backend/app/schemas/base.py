@@ -1699,6 +1699,11 @@ class OrderCreateRequest(BaseModel):
         description="COD or PREPAID_PENDING; prepaid orders remain pending without provider confirmation",
     )
     direct_buy_item: DirectBuyItem | None = None
+    idempotency_key: str | None = Field(
+        default=None,
+        max_length=128,
+        description="Client-generated idempotency key to prevent duplicate orders on retries",
+    )
 
     @field_validator("payment_method", mode="before")
     @classmethod

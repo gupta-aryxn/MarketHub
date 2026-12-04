@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { AuthUser } from '../../../../shared/types/auth'
 import type {
   AddressResponse,
@@ -61,6 +61,7 @@ export function CheckoutModal({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
   const [placedOrder, setPlacedOrder] = useState<OrderResponse | null>(null)
+  const idempotencyKeyRef = useRef<string | null>(null)
   const summaryRequestKey = JSON.stringify([
     isOpen,
     currentUser?.id ?? null,
@@ -75,6 +76,13 @@ export function CheckoutModal({
     setSummaryError(null)
     setOrderError(null)
   }
+
+  useEffect(() => {
+    idempotencyKeyRef.current =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `mh-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  }, [summaryRequestKey])
 
   // Fetch addresses on modal open
   useEffect(() => {
@@ -260,12 +268,20 @@ export function CheckoutModal({
     setOrderError(null)
     setIsSubmitting(true)
 
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `mh-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }
+
     try {
       const order = await orderService.createOrder({
         address_id: selectedAddressId,
         payment_method: paymentMethod,
         direct_buy_item: directBuyItem ?? undefined,
         customer_notes: customerNotes.trim() || undefined,
+        idempotency_key: idempotencyKeyRef.current,
       })
 
       // If cart purchase, clear cart

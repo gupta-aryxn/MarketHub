@@ -22,6 +22,7 @@ class Order(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     order_number = Column(String(50), unique=True, index=True, nullable=True)
+    idempotency_key = Column(String(128), unique=True, index=True, nullable=True)
     buyer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     customer_name = Column(String(100), nullable=False)
     customer_email = Column(String(255), nullable=False)
