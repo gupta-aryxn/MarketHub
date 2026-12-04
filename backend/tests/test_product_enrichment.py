@@ -186,7 +186,7 @@ def test_classification_sample_placeholder_quarantine():
 
 def test_research_verified_manufacturer_matching():
     """Verify authentic specs are retrieved via live research with source citations."""
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import patch
 
     p = Product(id=45, name="Iphone 15 Pro", category_id=1)
     live_payload = {
