@@ -103,12 +103,6 @@ from app.schemas import (
     SellerReturnResponse,
     SellerReviewReplyRequest,
 )
-from app.schemas.base import (
-    SellerAIDraftReplyRequest,
-    SellerAIDraftReplyResponse,
-    SellerAIListingRequest,
-    SellerAIListingResponse,
-)
 from app.search import search_sync
 from app.services.order_service import (
     _refresh_order_status,
@@ -6172,51 +6166,3 @@ def delete_seller_offer(
     db.commit()
 
     return MessageResponse(message=f"Offer #{offer_id} successfully deleted.")
-
-
-@router.post("/api/seller/ai/generate-listing", response_model=SellerAIListingResponse)
-def generate_seller_ai_listing(
-    payload: SellerAIListingRequest,
-    seller: SellerContext = Depends(get_current_approved_seller),
-    db: Session = Depends(get_db),
-):
-    """Generate a grounded product description & specifications draft for an approved seller."""
-    from app.services.seller_ai_service import generate_seller_listing_draft
-
-    category_name = (payload.category_name or "").strip()
-    if not category_name and payload.category_id is not None:
-        cat = db.query(Category).filter(Category.id == payload.category_id).first()
-        if cat:
-            category_name = str(cat.name)
-
-    result = generate_seller_listing_draft(
-        title=payload.title,
-        category_name=category_name or "General",
-        brand_or_material=payload.brand_or_material,
-        notes=payload.notes,
-        existing_description=payload.existing_description,
-        tone=payload.tone,
-        existing_specifications=payload.existing_specifications,
-    )
-    return SellerAIListingResponse(**result)
-
-
-@router.post("/api/seller/ai/draft-reply", response_model=SellerAIDraftReplyResponse)
-def draft_seller_ai_reply(
-    payload: SellerAIDraftReplyRequest,
-    seller: SellerContext = Depends(get_current_approved_seller),
-    db: Session = Depends(get_db),
-):
-    """Draft a grounded AI reply for a seller's product inquiry or customer review."""
-    from app.services.seller_ai_service import generate_seller_reply_draft
-
-    result = generate_seller_reply_draft(
-        db=db,
-        seller_id=seller.seller_id,
-        seller_role=seller.user.role,
-        target_type=payload.target_type,
-        target_id=payload.target_id,
-        tone=payload.tone,
-        existing_draft=payload.existing_draft,
-    )
-    return SellerAIDraftReplyResponse(**result)

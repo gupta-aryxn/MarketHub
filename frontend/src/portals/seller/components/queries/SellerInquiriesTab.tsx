@@ -4,7 +4,6 @@ import { SellerNotification } from '../notifications/SellerNotification';
 import { useAutoDismissNotification } from '../../hooks/useAutoDismissNotification';
 import { SellerPagination } from '../SellerPagination';
 import { formatDate, formatDateTime } from '../../../../shared/utils/date';
-import { AIReplyCopilotBar } from './AIReplyCopilotBar';
 
 interface SellerInquiriesTabProps {
   inquiries: SellerInquiryItem[];
@@ -296,14 +295,6 @@ export const SellerInquiriesTab: React.FC<SellerInquiriesTabProps> = ({
                   <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.4rem', color: 'var(--text-primary)' }}>
                     Respond to this inquiry:
                   </label>
-                  <AIReplyCopilotBar
-                    targetType="inquiry"
-                    targetId={inq.id}
-                    defaultTone="professional"
-                    existingDraft={currentReplyText}
-                    disabled={isSubmitting}
-                    onDraftReady={(draft) => handleReplyChange(inq.id, draft)}
-                  />
                   <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
                     <textarea
                       rows={2}

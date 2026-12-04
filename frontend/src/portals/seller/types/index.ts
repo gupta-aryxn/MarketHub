@@ -535,45 +535,6 @@ export interface ProductUpdatePayload {
   is_active?: boolean
 }
 
-export interface SellerAIListingRequest {
-  title: string
-  category_id?: number
-  category_name?: string
-  brand_or_material?: string
-  notes?: string
-  existing_description?: string
-  tone?: 'balanced' | 'premium' | 'concise' | 'technical'
-  existing_specifications?: Record<string, string>
-}
-
-export interface SellerAIListingResponse {
-  description: string
-  specifications: Record<string, string>
-  validation_status: 'PASSED' | 'WARNING' | 'FAILED' | string
-  warnings: string[]
-  errors: string[]
-  provider: string
-  model: string
-  is_fallback: boolean
-}
-
-export type SellerReplyTone = 'professional' | 'friendly' | 'apologetic'
-
-export interface SellerAIDraftReplyRequest {
-  target_type: 'inquiry' | 'review'
-  target_id: number
-  tone?: SellerReplyTone
-  existing_draft?: string
-}
-
-export interface SellerAIDraftReplyResponse {
-  draft_reply: string
-  grounded_sources: string[]
-  provider: string
-  model: string
-  is_fallback: boolean
-}
-
 export interface SellerProductsListResponse {
   total: number
   products: SellerProduct[]

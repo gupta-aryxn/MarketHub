@@ -22,7 +22,7 @@ import { SellerNotification } from '../notifications/SellerNotification'
 import { useAutoDismissNotification } from '../../hooks/useAutoDismissNotification'
 import { SellerPagination } from '../SellerPagination'
 import { MultipleImageManager } from './MultipleImageManager'
-import { AIListingGeneratorSection, type SpecEntry } from './AIListingGeneratorSection'
+import { ProductDescriptionSpecsSection, type SpecEntry } from './ProductDescriptionSpecsSection'
 
 function resolveImageUrl(url?: string | null): string {
   if (!url) return ''
@@ -1280,11 +1280,8 @@ export function SellerProductsTab({
                   />
                 </div>
 
-                <AIListingGeneratorSection
+                <ProductDescriptionSpecsSection
                   descInputId={addDescId}
-                  productTitle={formName}
-                  categoryId={formCategory}
-                  categoryName={categories.find((c) => c.id === formCategory)?.name}
                   description={formDesc}
                   onDescriptionChange={setFormDesc}
                   specs={formSpecs}
@@ -1472,11 +1469,8 @@ export function SellerProductsTab({
                   />
                 </div>
 
-                <AIListingGeneratorSection
+                <ProductDescriptionSpecsSection
                   descInputId={editDescId}
-                  productTitle={formName}
-                  categoryId={formCategory}
-                  categoryName={categories.find((c) => c.id === formCategory)?.name}
                   description={formDesc}
                   onDescriptionChange={setFormDesc}
                   specs={formSpecs}
