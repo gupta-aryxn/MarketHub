@@ -5,7 +5,8 @@ import json
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
-from types import SimpleNamespace
+from types import SimpleNamespace as _SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi import HTTPException
@@ -18,6 +19,10 @@ from app import main, models
 from app.db.session import Base
 from app.schemas import DirectBuyItem, OrderCreateRequest, ReturnRequestCreate
 from app.search.product_document import build_product_document
+
+
+def SimpleNamespace(**kwargs: Any) -> Any:
+    return _SimpleNamespace(**kwargs)
 
 
 @pytest.fixture
@@ -131,6 +136,7 @@ def test_variant_order_reserves_variant_and_updates_parent_and_search(db_session
     assert fixture.variants[1].stock_quantity == 2
     assert fixture.product.stock_quantity == 2
     assert (adjustment.previous_stock, adjustment.new_stock) == (1, 0)
+    assert document is not None
     assert document["stock_quantity"] == 2
     assert document["is_in_stock"] is True
     sync_job = db_session.query(models.SearchSyncOutbox).one()
@@ -464,6 +470,7 @@ def test_prepaid_orders_remain_pending_and_cannot_be_fulfilled(db_session):
 def test_multiple_variant_stock_appears_in_search_document(db_session):
     fixture = create_marketplace_fixture(db_session, variant_stocks=[0, 7, 3])
     document = build_product_document(db_session, fixture.product.id)
+    assert document is not None
     assert document["stock_quantity"] == 10
     assert document["availability_status"] == "IN_STOCK"
 
@@ -510,8 +517,10 @@ def test_client_ip_ignores_untrusted_forwarded_header_and_trusts_configured_prox
         "path": "/",
         "query_string": b"",
     })
-    monkeypatch.setattr(main, "TRUSTED_PROXY_CIDRS", ())
-    assert main.get_client_ip(request) == "192.0.2.10"
+    from app.core.dependencies import get_client_ip
+
+    monkeypatch.setattr(main, "TRUSTED_PROXY_CIDRS", (), raising=False)
+    assert get_client_ip(request) == "192.0.2.10"
 
     monkeypatch.setattr(
         main,
@@ -520,8 +529,9 @@ def test_client_ip_ignores_untrusted_forwarded_header_and_trusts_configured_prox
             ipaddress.ip_network("192.0.2.0/24"),
             ipaddress.ip_network("198.51.100.0/24"),
         ),
+        raising=False,
     )
-    assert main.get_client_ip(request) == "203.0.113.8"
+    assert get_client_ip(request) == "203.0.113.8"
 
 
 def test_return_evidence_requires_ownership(db_session, monkeypatch, tmp_path):

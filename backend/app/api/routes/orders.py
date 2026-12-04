@@ -236,7 +236,8 @@ def create_customer_order(
             detail="Order placement is restricted to customer accounts with the BUYER role.",
         )
 
-    raw_idem_key = (idempotency_key or payload.idempotency_key or "").strip()
+    header_idem = idempotency_key if isinstance(idempotency_key, str) else ""
+    raw_idem_key = (header_idem or payload.idempotency_key or "").strip()
     scoped_idem_key = f"{current_user.id}:{raw_idem_key}"[:128] if raw_idem_key else None
     if scoped_idem_key:
         existing_order = (
@@ -309,7 +310,7 @@ def create_customer_order(
 
     # 3. Lock eligible products and variants & Validate Inventory.
     now = datetime.now(timezone.utc)
-    order_line_items_data = []
+    order_line_items_data: list[dict[str, Any]] = []
     grand_subtotal = Decimal("0.00")
 
     for pid, vid, qty in items_to_process:

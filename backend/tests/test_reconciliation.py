@@ -263,6 +263,7 @@ def test_reconciliation_detects_and_repairs_field_mismatch(
 
     # 1. Fetch current p2 doc and inject wrong price and stock
     doc = build_product_document(db_session, p2_id)
+    assert doc is not None
     doc["price"] = 9999.99  # Corrupted
     doc["stock_quantity"] = 0  # Corrupted
     task = meili_index.add_documents([doc], primary_key="id")
@@ -292,7 +293,7 @@ def test_reconciliation_cli_help():
     result = subprocess.run(
         [
             sys.executable,
-            os.path.join(backend_dir, "cli.reconcile_meilisearch.py"),
+            os.path.join(backend_dir, "cli", "reconcile_meilisearch.py"),
             "--help",
         ],
         capture_output=True,
