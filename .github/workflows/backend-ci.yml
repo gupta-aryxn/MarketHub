@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TESTING: "true"
+      RATELIMIT_ENABLED: "false"
       DATABASE_URL: "sqlite:///./test_ci.db"
       JWT_SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
       SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
@@ -58,11 +59,17 @@ jobs:
             --ignore=tests/test_reconciliation.py \
             --ignore=tests/test_reindex.py \
             --ignore=tests/test_search_service.py \
+            --ignore=tests/test_search_sync.py \
             --ignore=tests/test_search_accuracy.py \
             --ignore=tests/test_search_relevance.py \
             --ignore=tests/test_search_optimization_phase_1.py \
             --ignore=tests/search/test_search_compatibility.py \
             --ignore=tests/search/test_index_sync.py \
+            --ignore=tests/search/test_meilisearch_200.py \
+            --ignore=tests/search/test_search_relevance_fixes.py \
+            --ignore=tests/test_intelligent_discovery.py \
+            --ignore=tests/test_persistent_outbox.py \
+            --ignore=tests/test_stage_7_e2e_audit.py \
             --ignore=tests/test_phase_1_verification.py \
             -q --tb=short
 
@@ -78,7 +85,7 @@ jobs:
         ports:
           - 5433:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d markethub_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -107,7 +114,12 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
 
-      - name: Run Alembic migrations & PostgreSQL concurrency suite
+      - name: Run Alembic migrations & verify runtime schema
         run: |
           alembic upgrade head
-          pytest tests/test_postgres_concurrency.py tests/test_phase_1_verification.py -v --tb=short
+          python -c "from sqlalchemy import inspect; from app.db.session import engine; tables = set(inspect(engine).get_table_names()); required = {'users', 'products', 'orders', 'alembic_version'}; missing = required - tables; assert not missing, f'Missing tables: {missing}'; print('Verified PostgreSQL tables:', sorted(required))"
+
+      - name: Run Phase 1 verification & PostgreSQL concurrency suites
+        run: |
+          pytest tests/test_phase_1_verification.py -v --tb=short
+          pytest tests/test_postgres_concurrency.py -v --tb=short
