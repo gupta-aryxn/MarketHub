@@ -23,7 +23,7 @@ test.describe('MarketHub End-to-End Critical User Journeys', () => {
     await searchInput.fill('Headphones')
     await searchInput.press('Enter')
     await expect(page.getByRole('heading', { name: /Search results for/i })).toBeVisible({ timeout: 10000 })
-    await page.getByRole('button', { name: /Return to all products/i }).click()
+    await page.getByRole('button', { name: 'Return to all products', exact: true }).click()
     const visibleProduct = page.getByText('E2E Studio Headphones').first()
     await expect(visibleProduct).toBeVisible({ timeout: 15000 })
     await visibleProduct.click()
