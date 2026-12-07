@@ -33,10 +33,26 @@ if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
 # Ensure all ORM models are registered on Base.metadata before any create_all()
+import pytest  # noqa: E402
 from sqlalchemy import event  # noqa: E402
 
 import app.models  # noqa: E402, F401
 from app.db.session import Base, engine  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """Keep SlowAPI rate limiting disabled/reset between tests unless explicitly enabled in-test."""
+    from app.core.dependencies import limiter
+
+    expected_enabled = os.environ.get("RATELIMIT_ENABLED", "false").lower() not in ("false", "0")
+    limiter.enabled = expected_enabled
+    if hasattr(limiter, "_storage") and hasattr(limiter._storage, "reset"):
+        limiter._storage.reset()
+    yield
+    limiter.enabled = expected_enabled
+    if hasattr(limiter, "_storage") and hasattr(limiter._storage, "reset"):
+        limiter._storage.reset()
 
 if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true" and engine.dialect.name == "sqlite":
     @event.listens_for(engine, "connect")
