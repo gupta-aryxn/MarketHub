@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, JWT_SECRET_KEY
 
-warnings.filterwarnings("ignore", category=jwt.InsecureKeyLengthWarning)
+_insecure_key_warning = getattr(jwt, "InsecureKeyLengthWarning", None)
+if _insecure_key_warning is not None:
+    warnings.filterwarnings("ignore", category=_insecure_key_warning)
 
 if not JWT_SECRET_KEY:
     raise RuntimeError(
