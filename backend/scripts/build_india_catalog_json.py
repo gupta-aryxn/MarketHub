@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 import time
 import urllib.parse
@@ -296,7 +295,7 @@ def main() -> None:
         from app.db.session import SessionLocal
         from app.models import Product
         db = SessionLocal()
-        for cid, img in db.query(Product.category_id, Product.image_url).filter(Product.is_active == True, Product.image_url.isnot(None)).limit(400).all():
+        for cid, img in db.query(Product.category_id, Product.image_url).filter(Product.is_active.is_(True), Product.image_url.isnot(None)).limit(400).all():
             if img and "wikimedia" in img or "unsplash" in img:
                 cat_fallback_imgs.setdefault(cid, []).append(img)
         db.close()

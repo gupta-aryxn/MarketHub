@@ -23,7 +23,6 @@ Guarantees:
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import sys
@@ -35,13 +34,14 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from fastapi.testclient import TestClient
-from app.db.session import SessionLocal
-from app.models import Product, Category
+
 from app.core.auth import create_access_token
+from app.db.session import SessionLocal
 from app.main import app
-from app.workers.search_sync_worker import SearchSyncWorker
-from app.search.meilisearch_client import get_products_index
+from app.models import Category, Product
 from app.search import search_service
+from app.search.meilisearch_client import get_products_index
+from app.workers.search_sync_worker import SearchSyncWorker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("markethub.seed_products")

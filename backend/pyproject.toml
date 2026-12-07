@@ -21,6 +21,11 @@ exclude = ["alembic/versions", "pgdata", "backups", ".venv"]
 select = ["E", "F", "I"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+"alembic/env.py" = ["E402", "F401", "I001"]
+"cli/*.py" = ["E402"]
+"scripts/**/*.py" = ["E402"]
+
 [tool.mypy]
 python_version = "3.13"
 ignore_missing_imports = true

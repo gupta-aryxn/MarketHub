@@ -45,7 +45,7 @@ MarketHub enforces three isolated user roles:
    - `PENDING`: Submitted application awaiting admin review inside a restricted status shell (`/seller/application-status`).
    - `APPROVED`: Full Seller Console access (products, variants, seller offers/deals, inventory adjustments, order fulfillment, returns/refunds, buyer inquiries, review replies, and analytics).
    - `REJECTED`: Declined application subject to configurable reapplication cooldown (`SELLER_REAPPLICATION_COOLDOWN_DAYS`, default `30`).
-3. **ADMIN:** Platform administration (`/admin`) covering seller application review & moderation, user account controls, product moderation, category management, deal management, dynamic homepage layout curation, platform settings, support query resolution, and audit logs.
+3. **ADMIN:** Platform administration (`/admin`) covering seller application review & moderation, user account controls, product moderation, category management, deal management, autonomous homepage ranking & trend cache controls, platform settings, support query resolution, and audit logs.
 
 ---
 
@@ -241,6 +241,8 @@ docker compose logs -f backend
 ### Production Stack (`infrastructure/docker/docker-compose.prod.yml`)
 - Serves the built React SPA via Nginx (`frontend/nginx.conf`), reverse-proxying `/api/` and `/uploads/` to the backend.
 - Keeps PostgreSQL and Meilisearch on an isolated internal network (`markethub-network-prod`) with no public host ports.
+- Runs the backend container as a non-root user (`markethub`) with automatic Alembic migrations (`RUN_MIGRATIONS_ON_START=true`).
+- **TLS Termination:** Nginx inside `docker-compose.prod.yml` listens on HTTP port `80` only; terminate HTTPS/TLS at an external reverse proxy or load balancer in front of port `80` before exposing to public traffic.
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env build
@@ -374,6 +376,8 @@ npm run build
 # Run Ruff lint & tests locally from backend/
 cd backend
 ruff check app tests
+ruff check .
+ruff format --check app tests
 pytest -v
 
 # Run inside Docker

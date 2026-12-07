@@ -32,5 +32,20 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Run unit & integration tests
+        run: npm test
+
       - name: Typecheck & Build
         run: npm run build
+
+      - name: Install Playwright & Python backend dependencies for E2E
+        run: |
+          npx playwright install --with-deps chromium
+          python -m pip install --upgrade pip
+          pip install -r ../backend/requirements.txt
+
+      - name: Run Playwright E2E tests
+        env:
+          JWT_SECRET_KEY: "ci-e2e-secret-key-32-characters-minimum"
+          SECRET_KEY: "ci-e2e-secret-key-32-characters-minimum"
+        run: npm run test:e2e

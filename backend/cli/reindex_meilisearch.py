@@ -31,14 +31,14 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import Product
-from app.search.product_document import build_product_documents, get_eligible_products_query
 from app.search.meilisearch_client import (
-    get_meilisearch_client,
-    get_products_index,
-    ensure_products_index_initialized,
     EXPECTED_PRIMARY_KEY,
     MEILI_INDEX,
+    ensure_products_index_initialized,
+    get_meilisearch_client,
+    get_products_index,
 )
+from app.search.product_document import build_product_documents, get_eligible_products_query
 
 logger = logging.getLogger("markethub.reindex")
 

@@ -22,16 +22,15 @@ This script executes:
 
 from __future__ import annotations
 
-import os
-import sys
 import json
-import time
-import re
 import logging
-import urllib.request
+import os
+import re
+import sys
+import time
 import urllib.parse
-from collections import defaultdict, Counter
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import urllib.request
+from collections import Counter, defaultdict
 
 # Ensure backend directory is in sys.path
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -41,7 +40,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from app.db.session import SessionLocal
-from app.models import Product, Category, User, SellerApplication
+from app.models import Category, Product
 from cli import reindex_meilisearch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -647,7 +646,7 @@ def main():
         duplicate_url_count = len(all_image_urls) - len(unique_image_urls)
         missing_images_after = sum(1 for p in products if not p.image_url or not p.image_url.strip())
 
-        logger.info(f"Invariant check:")
+        logger.info("Invariant check:")
         logger.info(f"  Total products: {total_products}")
         logger.info(f"  Total with image: {len(all_image_urls)}")
         logger.info(f"  Unique image URLs: {len(unique_image_urls)}")

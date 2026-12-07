@@ -13,7 +13,11 @@ backend_dir = Path(__file__).resolve().parent.parent
 
 if "DATABASE_URL" not in os.environ or "markethub" in os.environ.get("DATABASE_URL", "").lower():
     if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true":
-        test_db_path = (backend_dir / "test_temp.db").as_posix()
+        test_db_path = (backend_dir / f"test_temp_{os.getpid()}.db").as_posix()
+        for suffix in ("", "-wal", "-shm"):
+            candidate = Path(f"{test_db_path}{suffix}")
+            if candidate.exists():
+                candidate.unlink()
         os.environ["DATABASE_URL"] = f"sqlite:///{test_db_path}"
 
 if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true":
@@ -29,4 +33,31 @@ if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
 # Ensure all ORM models are registered on Base.metadata before any create_all()
+from sqlalchemy import event  # noqa: E402
+
 import app.models  # noqa: E402, F401
+from app.db.session import Base, engine  # noqa: E402
+
+if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true" and engine.dialect.name == "sqlite":
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    Base.metadata.create_all(bind=engine)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Dispose test DB connections and remove per-process temporary SQLite files."""
+    if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true" and engine.dialect.name == "sqlite":
+        db_file = engine.url.database
+        engine.dispose()
+        if db_file and db_file != ":memory:":
+            for suffix in ("", "-wal", "-shm"):
+                candidate = Path(f"{db_file}{suffix}")
+                if candidate.exists():
+                    try:
+                        candidate.unlink()
+                    except OSError:
+                        pass

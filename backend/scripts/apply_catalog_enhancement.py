@@ -22,12 +22,12 @@ Performs:
 
 from __future__ import annotations
 
-import os
-import sys
 import json
 import logging
+import os
 import re
-from collections import defaultdict, Counter
+import sys
+from collections import Counter
 
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 _BACKEND_DIR = os.path.dirname(_CURRENT_DIR)
@@ -36,7 +36,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from app.db.session import SessionLocal
-from app.models import Product, Category
+from app.models import Category, Product
 from cli import reindex_meilisearch
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")

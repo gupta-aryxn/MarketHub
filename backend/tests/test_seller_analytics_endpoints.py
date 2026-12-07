@@ -13,14 +13,86 @@ from app.main import SellerContext, get_seller_analytics, get_seller_overview_st
 
 def test_seller_analytics_and_overview_live():
     db = SessionLocal()
+    seeded_cleanup = []
     try:
-        # Pick Jamal Bhai (Seller 148) with real orders and sales in PostgreSQL
+        # Pick existing seller if present, otherwise seed an isolated temporary seller + product + order
         user = db.query(models.User).filter(models.User.id == 148).first()
         if not user:
             seller_app = db.query(models.SellerApplication).filter(models.SellerApplication.status == "APPROVED").first()
-            user = db.query(models.User).filter(models.User.id == seller_app.user_id).first()
+            if seller_app:
+                user = db.query(models.User).filter(models.User.id == seller_app.user_id).first()
         else:
             seller_app = db.query(models.SellerApplication).filter(models.SellerApplication.user_id == user.id).first()
+
+        if not user or not seller_app:
+            import uuid
+            from decimal import Decimal
+
+            from app.core.security import hash_password
+
+            suffix = uuid.uuid4().hex[:8]
+            cat = db.query(models.Category).first()
+            if not cat:
+                cat = models.Category(name=f"Analytics Cat {suffix}", slug=f"analytics-cat-{suffix}")
+                db.add(cat)
+                db.flush()
+                seeded_cleanup.append(cat)
+            user = models.User(
+                name="Analytics Seller",
+                email=f"analytics-seller-{suffix}@example.com",
+                hashed_password=hash_password("Test@1234"),
+                role="SELLER",
+            )
+            buyer = models.User(
+                name="Analytics Buyer",
+                email=f"analytics-buyer-{suffix}@example.com",
+                hashed_password=hash_password("Test@1234"),
+                role="BUYER",
+            )
+            db.add_all([user, buyer])
+            db.flush()
+            seller_app = models.SellerApplication(
+                user_id=user.id,
+                shop_name=f"Analytics Shop {suffix}",
+                status="APPROVED",
+            )
+            prod = models.Product(
+                seller_id=user.id,
+                category_id=cat.id,
+                name=f"Analytics Product {suffix}",
+                price=Decimal("499.00"),
+                stock_quantity=10,
+                is_active=True,
+                moderation_status="APPROVED",
+            )
+            db.add_all([seller_app, prod])
+            db.flush()
+            order = models.Order(
+                order_number=f"ORD-ANA-{suffix}",
+                buyer_id=buyer.id,
+                customer_name="Analytics Buyer",
+                customer_email=buyer.email,
+                shipping_address="123 Test St",
+                total_amount=Decimal("499.00"),
+                subtotal=Decimal("499.00"),
+                payment_status="PAID",
+                payment_method="COD",
+                status="CONFIRMED",
+            )
+            db.add(order)
+            db.flush()
+            oi = models.OrderItem(
+                order_id=order.id,
+                product_id=prod.id,
+                seller_id=user.id,
+                quantity=1,
+                price_at_purchase=Decimal("499.00"),
+                subtotal=Decimal("499.00"),
+                fulfillment_status="PROCESSING",
+            )
+            db.add(oi)
+            db.commit()
+            seeded_cleanup.extend([oi, order, prod, seller_app, buyer, user])
 
         assert seller_app is not None, "No approved seller found in PostgreSQL"
         assert user is not None, "Seller user not found"
@@ -72,6 +144,13 @@ def test_seller_analytics_and_overview_live():
 
         print("[SUCCESS] All seller analytics backend assertions passed cleanly!")
     finally:
+        for obj in seeded_cleanup:
+            try:
+                db.delete(obj)
+            except Exception:
+                pass
+        if seeded_cleanup:
+            db.commit()
         db.close()
 
 if __name__ == "__main__":

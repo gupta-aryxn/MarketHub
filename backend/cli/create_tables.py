@@ -3,8 +3,9 @@
 import os
 from pathlib import Path
 
-from alembic import command
 from alembic.config import Config
+
+from alembic import command
 from app.db.session import SessionLocal
 from app.models import Category
 

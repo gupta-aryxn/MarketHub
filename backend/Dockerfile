@@ -30,8 +30,14 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application source code
 COPY . .
 
-# Ensure storage directories exist
-RUN mkdir -p /app/uploads/products
+# Ensure storage directories exist and run as non-root user
+RUN groupadd --system markethub && \
+    useradd --system --gid markethub --home-dir /app --shell /usr/sbin/nologin markethub && \
+    mkdir -p /app/uploads/products /app/uploads/avatars /app/private_uploads/returns && \
+    chmod +x /app/docker-entrypoint.sh && \
+    chown -R markethub:markethub /app
+
+USER markethub
 
 # Expose FastAPI port
 EXPOSE 8000
@@ -39,6 +45,8 @@ EXPOSE 8000
 # Health check using the live root endpoint
 HEALTHCHECK --interval=20s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:8000/ || exit 1
+
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 
 # Launch ASGI server
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

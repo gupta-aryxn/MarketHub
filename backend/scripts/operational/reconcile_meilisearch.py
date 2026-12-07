@@ -29,14 +29,15 @@ if _CURRENT_DIR not in sys.path:
     sys.path.insert(0, _CURRENT_DIR)
 
 from sqlalchemy.orm import Session
+
 from app.db.session import SessionLocal
-from app.search.product_document import build_product_documents
 from app.search.meilisearch_client import (
-    get_meilisearch_client,
-    get_products_index,
     EXPECTED_PRIMARY_KEY,
     MEILI_INDEX,
+    get_meilisearch_client,
+    get_products_index,
 )
+from app.search.product_document import build_product_documents
 
 logger = logging.getLogger("markethub.reconcile")
 

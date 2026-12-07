@@ -2822,16 +2822,34 @@ def review_return_request(
                 ret.inventory_reserved = True
             if not order:
                 raise HTTPException(status_code=409, detail="Original order no longer exists")
-            ret.pickup = ReturnPickup(
-                pickup_mode="MANUAL",
-                status="NOT_SCHEDULED",
-                pickup_name=order.customer_name,
-                pickup_phone=order.shipping_phone,
-                pickup_address=order.shipping_address,
-                pickup_city=order.shipping_city,
-                pickup_state=order.shipping_state,
-                pickup_pincode=order.shipping_pincode,
+            existing_pickup = (
+                db.query(ReturnPickup)
+                .filter(ReturnPickup.return_request_id == ret.id)
+                .with_for_update()
+                .first()
             )
+            if existing_pickup:
+                existing_pickup.pickup_mode = "MANUAL"
+                existing_pickup.status = "NOT_SCHEDULED"
+                existing_pickup.pickup_name = order.customer_name
+                existing_pickup.pickup_phone = order.shipping_phone
+                existing_pickup.pickup_address = order.shipping_address
+                existing_pickup.pickup_city = order.shipping_city
+                existing_pickup.pickup_state = order.shipping_state
+                existing_pickup.pickup_pincode = order.shipping_pincode
+                ret.pickup = existing_pickup
+            else:
+                ret.pickup = ReturnPickup(
+                    return_request_id=ret.id,
+                    pickup_mode="MANUAL",
+                    status="NOT_SCHEDULED",
+                    pickup_name=order.customer_name,
+                    pickup_phone=order.shipping_phone,
+                    pickup_address=order.shipping_address,
+                    pickup_city=order.shipping_city,
+                    pickup_state=order.shipping_state,
+                    pickup_pincode=order.shipping_pincode,
+                )
             ret.status = "ACCEPTED"
         else:
             ret.status = "REJECTED"

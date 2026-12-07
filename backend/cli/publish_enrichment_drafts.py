@@ -33,13 +33,13 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import SessionLocal
 from app.models.product import Product, ProductEmbedding, ProductEnrichmentDraft
+from app.search.embeddings import get_embedding_provider
+from app.search.search_sync import enqueue_product_sync
 from app.services.embedding_service import (
     compute_content_hash,
     generate_product_embedding,
     prepare_product_text,
 )
-from app.search.embeddings import get_embedding_provider
-from app.search.search_sync import enqueue_product_sync
 
 logging.basicConfig(
     level=logging.INFO,

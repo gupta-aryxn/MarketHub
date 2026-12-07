@@ -39,12 +39,75 @@ jobs:
           pip install ruff
 
       - name: Lint with Ruff
-        run: ruff check app tests
+        run: ruff check .
 
       - name: Verify app import & test collection
         run: |
           python -c "from app.main import app; print('Loaded', len(app.routes), 'routes')"
           pytest --collect-only -q
 
-      - name: Run unit tests
-        run: pytest tests/test_google_auth.py tests/test_email_infrastructure.py tests/test_trend_intelligence.py -q --tb=short
+      - name: Run unit and integration tests
+        run: |
+          pytest tests/ \
+            --ignore=tests/test_postgres_concurrency.py \
+            --ignore=tests/test_groq.py \
+            --ignore=tests/test_groq_llm_integration.py \
+            --ignore=tests/test_email_integration.py \
+            --ignore=tests/test_meilisearch_client.py \
+            --ignore=tests/test_meilisearch_outbox_resilience.py \
+            --ignore=tests/test_reconciliation.py \
+            --ignore=tests/test_reindex.py \
+            --ignore=tests/test_search_service.py \
+            --ignore=tests/test_search_accuracy.py \
+            --ignore=tests/test_search_relevance.py \
+            --ignore=tests/test_search_optimization_phase_1.py \
+            --ignore=tests/search/test_search_compatibility.py \
+            --ignore=tests/search/test_index_sync.py \
+            --ignore=tests/test_phase_1_verification.py \
+            -q --tb=short
+
+  postgres-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: markethub_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TESTING: "true"
+      ALLOW_OPERATIONAL_DB_TESTING: "true"
+      DATABASE_URL: "postgresql+psycopg://postgres:postgres@127.0.0.1:5433/markethub_test"
+      TEST_POSTGRES_URL: "postgresql+psycopg://postgres:postgres@127.0.0.1:5433/markethub_test"
+      JWT_SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
+      SECRET_KEY: "ci-test-secret-key-32-characters-minimum"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Run Alembic migrations & PostgreSQL concurrency suite
+        run: |
+          alembic upgrade head
+          pytest tests/test_postgres_concurrency.py tests/test_phase_1_verification.py -v --tb=short

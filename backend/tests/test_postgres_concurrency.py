@@ -33,12 +33,15 @@ from app.workers.search_sync_worker import SearchSyncWorker
 PG_PORT = 5433
 PG_DATA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pgdata"))
 PG_BIN = r"C:\Program Files\PostgreSQL\17\bin\postgres.exe"
-PG_URL = f"postgresql+psycopg://postgres@127.0.0.1:{PG_PORT}/postgres"
+PG_URL = os.getenv("TEST_POSTGRES_URL") or f"postgresql+psycopg://postgres@127.0.0.1:{PG_PORT}/postgres"
 
 
 @pytest.fixture(scope="module")
 def pg_server():
-    """Start local PostgreSQL test server on port 5433."""
+    """Start local PostgreSQL test server on port 5433 unless TEST_POSTGRES_URL is provided."""
+    if os.getenv("TEST_POSTGRES_URL"):
+        yield None
+        return
     if not os.path.exists(PG_BIN):
         pytest.skip(f"Standalone PostgreSQL server binary not found at {PG_BIN}")
 

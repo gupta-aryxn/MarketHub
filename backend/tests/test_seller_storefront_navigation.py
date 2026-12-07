@@ -14,6 +14,7 @@ from app.main import get_public_product, get_public_store_profile  # noqa: E402
 
 def test_seller_storefront_navigation():
     db = SessionLocal()
+    seeded_cleanup = []
     try:
         # Find 2 approved sellers with products
         sellers_with_products = (
@@ -25,6 +26,57 @@ def test_seller_storefront_navigation():
             .limit(3)
             .all()
         )
+        if len(sellers_with_products) < 2:
+            import uuid
+            from decimal import Decimal
+
+            from app.core.security import hash_password
+
+            suffix = uuid.uuid4().hex[:8]
+            cat = db.query(models.Category).first()
+            if not cat:
+                cat = models.Category(name=f"Nav Cat {suffix}", slug=f"nav-cat-{suffix}")
+                db.add(cat)
+                db.flush()
+                seeded_cleanup.append(cat)
+            for idx in range(2):
+                s_user = models.User(
+                    name=f"Nav Seller {idx}",
+                    email=f"nav-seller-{idx}-{suffix}@example.com",
+                    hashed_password=hash_password("Test@1234"),
+                    role="SELLER",
+                )
+                db.add(s_user)
+                db.flush()
+                s_app = models.SellerApplication(
+                    user_id=s_user.id,
+                    shop_name=f"Nav Shop {idx} {suffix}",
+                    status="APPROVED",
+                )
+                db.add(s_app)
+                seeded_cleanup.extend([s_user, s_app])
+                for p_idx in range(2):
+                    prod = models.Product(
+                        seller_id=s_user.id,
+                        category_id=cat.id,
+                        name=f"Nav Prod {idx}-{p_idx} {suffix}",
+                        price=Decimal("299.00"),
+                        stock_quantity=5,
+                        is_active=True,
+                        moderation_status="APPROVED",
+                    )
+                    db.add(prod)
+                    seeded_cleanup.append(prod)
+            db.commit()
+            sellers_with_products = (
+                db.query(models.Product.seller_id)
+                .join(models.SellerApplication, (models.SellerApplication.user_id == models.Product.seller_id) & (models.SellerApplication.status == "APPROVED"))
+                .filter(models.Product.is_active.is_(True), models.Product.moderation_status == "APPROVED")
+                .group_by(models.Product.seller_id)
+                .having(models.func.count(models.Product.id) >= 2)
+                .limit(3)
+                .all()
+            )
         assert len(sellers_with_products) >= 2, "Need at least 2 sellers with active products for navigation test"
 
         seller_ids = [s[0] for s in sellers_with_products]
@@ -96,6 +148,14 @@ def test_seller_storefront_navigation():
 
         print("\n[SUCCESS] All seller storefront navigation and scoping tests passed successfully!")
     finally:
+        for obj in reversed(seeded_cleanup):
+            try:
+                db.delete(obj)
+                db.flush()
+            except Exception:
+                db.rollback()
+        if seeded_cleanup:
+            db.commit()
         db.close()
 
 if __name__ == "__main__":

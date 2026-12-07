@@ -36,7 +36,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 from app.db.session import SessionLocal
-from app.models import Product, Category, User, SellerApplication
+from app.models import Category, Product, SellerApplication, User
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("markethub.seed_1000")
@@ -485,7 +485,7 @@ def print_summary(report: dict[str, Any]) -> None:
     for cat_name, cnt in report.get("category_distribution", {}).items():
         print(f"  * {cat_name:<24}: {cnt:,} products")
 
-    print(f"\n--- Approved Sellers Distribution ---")
+    print("\n--- Approved Sellers Distribution ---")
     print(f"  * Approved Merchants Assigned : {report.get('sellers_involved', 0)}")
     if report.get("dry_run") and "sample_items" in report:
         print("\n--- Sample Prepared Products (Dry Run) ---")

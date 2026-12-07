@@ -23,9 +23,9 @@ if BACKEND_DIR not in sys.path:
 
 from app.db.session import SessionLocal
 from app.models import Category, Product, ProductVariant
+from app.search import search_sync
 from app.services.embedding_service import batch_generate_embeddings
 from app.services.product_service import _sync_parent_price_from_variants, _sync_parent_stock_from_variants
-from app.search import search_sync
 
 
 def import_catalog(json_path: str, skip_embeddings: bool = False) -> Dict[str, Any]:

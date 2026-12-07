@@ -96,6 +96,16 @@ def test_task2_product_deletion_foreign_key_bug():
 
         # Find or create category
         cat = db.query(Category).first()
+        if not cat:
+            cat = Category(name=f"Precision Cat {uuid.uuid4().hex[:6]}", slug=f"precision-cat-{uuid.uuid4().hex[:6]}")
+            db.add(cat)
+            db.commit()
+            db.refresh(cat)
+        if not cat:
+            cat = Category(name=f"Phase1 Cat {uuid.uuid4().hex[:6]}", slug=f"phase1-cat-{uuid.uuid4().hex[:6]}")
+            db.add(cat)
+            db.commit()
+            db.refresh(cat)
         assert cat is not None, "A category must exist in database"
 
         # Test Case 1: Delete product without related records
@@ -213,6 +223,11 @@ def test_task3_currency_precision():
         token = create_access_token(seller.id)
         headers = {"Authorization": f"Bearer {token}"}
         cat = db.query(Category).first()
+        if not cat:
+            cat = Category(name=f"Precision Cat {uuid.uuid4().hex[:6]}", slug=f"precision-cat-{uuid.uuid4().hex[:6]}")
+            db.add(cat)
+            db.commit()
+            db.refresh(cat)
 
         create_payload = {
             "name": f"Precision Test Widget {uuid.uuid4().hex[:6]}",

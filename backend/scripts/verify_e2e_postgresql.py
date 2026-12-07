@@ -11,18 +11,18 @@ Executes actual HTTP workflows against live backend on port 8000:
 8. Meilisearch / Outbox Synchronization -> Outbox queue processed, Meilisearch document verified.
 """
 
+import json
 import os
 import sys
-import json
-import urllib.request
 import urllib.error
-from decimal import Decimal
+import urllib.request
 
 # Ensure backend path is loaded
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.core.auth import create_access_token
 import psycopg
+
+from app.core.auth import create_access_token
 
 BASE_URL = "http://localhost:8000"
 MEILI_URL = "http://localhost:7700"

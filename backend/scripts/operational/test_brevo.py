@@ -1,10 +1,10 @@
 
-import os
 import asyncio
+import os
+from email.message import EmailMessage
+
 import aiosmtplib
 import pytest
-
-from email.message import EmailMessage
 from dotenv import load_dotenv
 
 load_dotenv()

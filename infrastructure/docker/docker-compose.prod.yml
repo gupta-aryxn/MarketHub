@@ -88,6 +88,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80}
       ENABLE_EMBEDDED_SEARCH_WORKER: "${ENABLE_EMBEDDED_SEARCH_WORKER:-true}"
       ENABLE_EMBEDDED_RANKING_WORKER: "${ENABLE_EMBEDDED_RANKING_WORKER:-true}"
+      RUN_MIGRATIONS_ON_START: "${RUN_MIGRATIONS_ON_START:-true}"
       BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
       BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-noreply@markethub.com}
@@ -109,6 +110,8 @@ services:
 
   # ----------------------------------------------------------------------------
   # 4. Nginx Production Web Server (Serves React Build + Reverse Proxies API)
+  # NOTE: Listens on HTTP port 80; place behind an external TLS/HTTPS terminator
+  #       (e.g., Caddy, Traefik, Cloud Load Balancer, or host Nginx) in production.
   # ----------------------------------------------------------------------------
   frontend:
     build:

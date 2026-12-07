@@ -1,11 +1,10 @@
-import sys
 import os
-import json
-import re
+import sys
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from app.db.session import SessionLocal
 from sqlalchemy import text
+
+from app.db.session import SessionLocal
 
 db = SessionLocal()
 products = db.execute(text('''

@@ -234,6 +234,7 @@ def main() -> None:
 
     # Update PostgreSQL: Categories + Products + Meilisearch
     from sqlalchemy.orm.attributes import flag_modified
+
     from app.db.session import SessionLocal
     from app.models import Category, Product
     from app.search import search_sync

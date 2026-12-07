@@ -1,6 +1,6 @@
-import time
 import os
-import sys
+import time
+
 from playwright.sync_api import sync_playwright
 
 SCREENSHOT_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'infrastructure', 'scratch', 'screenshots')

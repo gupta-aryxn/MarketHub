@@ -774,3 +774,36 @@ def test_shiprocket_webhook_uses_documented_header_and_payload(return_workflow_d
     )
     assert tracking.json()["pickup_status"] == "IN_TRANSIT"
     assert any(event["location"] == "Jaipur" for event in tracking.json()["tracking_events"])
+
+
+def test_accepting_return_with_preexisting_pickup_updates_without_duplicate(return_workflow_data):
+    data = return_workflow_data
+    request_id = _create_request(data).json()["request_id"]
+
+    db = SessionLocal()
+    preexisting = models.ReturnPickup(
+        return_request_id=request_id,
+        pickup_mode="MANUAL",
+        status="NOT_SCHEDULED",
+        pickup_name="Stale Name",
+    )
+    db.add(preexisting)
+    db.commit()
+    preexisting_id = preexisting.id
+    db.close()
+
+    accepted = _review_request(data, request_id)
+    assert accepted.status_code == 200
+    assert accepted.json()["pickup_status"] == "NOT_SCHEDULED"
+
+    assert _schedule_pickup(data, request_id).status_code == 200
+    assert _set_pickup_status(data, request_id, "FAILED", failure_reason="Buyer unavailable").status_code == 200
+    assert _schedule_pickup(data, request_id).status_code == 200
+
+    db = SessionLocal()
+    pickups = db.query(models.ReturnPickup).filter(models.ReturnPickup.return_request_id == request_id).all()
+    assert len(pickups) == 1
+    assert pickups[0].id == preexisting_id
+    assert pickups[0].pickup_name == "Return Buyer"
+    assert pickups[0].status == "SCHEDULED"
+    db.close()

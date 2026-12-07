@@ -1,12 +1,13 @@
-import sys
-import os
-import json
 import argparse
+import json
+import os
+import sys
 from datetime import datetime, timezone
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from app.db.session import SessionLocal
 from sqlalchemy import text
+
+from app.db.session import SessionLocal
 
 CORRECTIONS = [
     {"id": 1, "name": "Woolen Scarf", "old_cid": 1, "new_cid": 2, "new_cat": "Fashion", "reason": "Handmade woolen scarf is apparel/fashion, incorrectly assigned to Electronics"},

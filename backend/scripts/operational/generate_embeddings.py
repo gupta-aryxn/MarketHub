@@ -33,15 +33,13 @@ if _CURRENT_DIR not in sys.path:
     sys.path.insert(0, _CURRENT_DIR)
 
 from sqlalchemy.orm import Session
+
 from app.db.session import SessionLocal
-from app.models import Product, ProductEmbedding, Category
-from app.search.product_document import get_eligible_products_query, resolve_seller_name
+from app.models import Product, ProductEmbedding
 from app.search.embeddings import (
     get_embedding_provider,
-    BaseEmbeddingProvider,
-    EmbeddingProviderError,
-    UnavailableEmbeddingProvider,
 )
+from app.search.product_document import get_eligible_products_query, resolve_seller_name
 
 logger = logging.getLogger("markethub.generate_embeddings")
 
