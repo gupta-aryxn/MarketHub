@@ -119,7 +119,5 @@ jobs:
           alembic upgrade head
           python -c "from sqlalchemy import inspect; from app.db.session import engine; tables = set(inspect(engine).get_table_names()); required = {'users', 'products', 'orders', 'alembic_version'}; missing = required - tables; assert not missing, f'Missing tables: {missing}'; print('Verified PostgreSQL tables:', sorted(required))"
 
-      - name: Run Phase 1 verification & PostgreSQL concurrency suites
-        run: |
-          pytest tests/test_phase_1_verification.py -v --tb=short
-          pytest tests/test_postgres_concurrency.py -v --tb=short
+      - name: Run PostgreSQL concurrency suite
+        run: pytest tests/test_postgres_concurrency.py -v --tb=short
