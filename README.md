@@ -1,248 +1,494 @@
-# MarketHub — Multi-Vendor E-Commerce Platform
+# MarketHub — AI-Powered Multi-Vendor E-Commerce Platform
 
-MarketHub is a full-stack, multi-vendor e-commerce marketplace built with **React 19**, **TypeScript**, **Vite**, **FastAPI**, **PostgreSQL 17**, and **Meilisearch v1.12**, enhanced with **Groq** + **Ollama** AI workflows, semantic vector search (`nomic-embed-text:latest`), and a controlled catalog enrichment pipeline.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1.svg?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Meilisearch](https://img.shields.io/badge/Meilisearch-v1.12-FF5CAA.svg)](https://www.meilisearch.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
+
+MarketHub is a full-stack, multi-vendor e-commerce marketplace built with **React 19**, **TypeScript**, **Vite**, **FastAPI**, **PostgreSQL 17**, and **Meilisearch v1.12**, enhanced with **Groq** and **Ollama** AI workflows, semantic vector search (`nomic-embed-text:latest`), and a controlled catalog enrichment pipeline.
 
 ---
 
 ## Table of Contents
 
-1. [Project Overview & Key Capabilities](#1-project-overview--key-capabilities)
-2. [User Roles & Access Control (RBAC)](#2-user-roles--access-control-rbac)
-3. [Technology Stack](#3-technology-stack)
-4. [System Architecture & Data Flow](#4-system-architecture--data-flow)
-5. [Repository & Folder Structure](#5-repository--folder-structure)
-6. [API & Database Architecture](#6-api--database-architecture)
-7. [Environment Configuration](#7-environment-configuration)
-8. [Docker Setup & Deployment (Recommended)](#8-docker-setup--deployment-recommended)
-9. [Local Development Setup (Without Docker)](#9-local-development-setup-without-docker)
-10. [Database Migrations, Backups & Admin Bootstrap](#10-database-migrations-backups--admin-bootstrap)
-11. [Authentication & Security](#11-authentication--security)
-12. [Search, Meilisearch, Embeddings & AI Architecture](#12-search-meilisearch-embeddings--ai-architecture)
-13. [Product Enrichment Engine (Phases 1–3)](#13-product-enrichment-engine-phases-13)
-14. [Background Workers & Integrations](#14-background-workers--integrations)
-15. [Testing & Quality Assurance](#15-testing--quality-assurance)
-16. [Seller Console Design System](#16-seller-console-design-system)
+- [A. Project Introduction](#a-project-introduction)
+- [B. Features](#b-features)
+- [C. Technology Stack](#c-technology-stack)
+- [D. System Architecture](#d-system-architecture)
+- [E. Important Technical Workflows](#e-important-technical-workflows)
+- [F. Database Architecture](#f-database-architecture)
+- [G. Project Folder Structure](#g-project-folder-structure)
+- [H. Installation and Local Setup](#h-installation-and-local-setup)
+- [I. Environment Variables](#i-environment-variables)
+- [J. Testing and Quality](#j-testing-and-quality)
+- [K. Security](#k-security)
+- [L. Current Limitations and Pending Features](#l-current-limitations-and-pending-features)
+- [M. Deployment](#m-deployment)
+- [N. Screenshots](#n-screenshots)
+- [O. License and Contribution](#o-license-and-contribution)
 
 ---
 
-## 1. Project Overview & Key Capabilities
+## A. Project Introduction
 
-- **Multi-Vendor Storefront:** Editorial storefront with dynamic homepage curation, trending/personalized discovery, deals, category browsing, public merchant storefronts (`/store`), product detail pages (PDPs) with variants, and buyer reviews.
-- **End-to-End Commerce:** Slide-over cart with quantity/stock synchronization, wishlist, address book, multi-vendor checkout with atomic `with_for_update()` inventory deduction, order tracking, cancellations, and return/pickup/refund workflows.
-- **Hybrid Search & AI:** Sub-50ms Meilisearch keyword/faceted search combined with dense vector semantic search (768-d embeddings), automatic PostgreSQL fallback, AI-assisted product Q&A and product comparison on PDPs, and an AI catalog enrichment pipeline.
-- **INR Localization (`₹`):** Consistent Indian Rupee (`₹`) formatting across storefronts, carts, orders, seller analytics, and admin KPIs via `frontend/src/shared/utils/currency.ts` (`formatPrice`).
-- **Light & Dark Mode:** Instant, reload-free theme switching via `ThemeContext` (`localStorage['markethub_theme']`, `data-theme` attribute on `<html>`, and semantic CSS variables in `frontend/src/styles/variables.css`).
+### Overview
+MarketHub is a production-oriented multi-vendor online marketplace where independent merchants apply to open storefronts, manage catalogs and inventory, and fulfill customer orders under platform-level administrative governance.
+
+### Problem It Solves
+Standard single-vendor store templates break down when multiple independent sellers share one storefront: concurrent checkouts can oversell shared inventory, sellers must be strictly isolated to their own products and order line items, and search indexes drift out of sync with relational database transactions. MarketHub addresses these problems with row-level database locking, per-seller order item isolation, a transactional search sync outbox, and an AI-assisted catalog enrichment pipeline with factual grounding checks.
+
+### Project Objectives
+- Deliver distinct, role-isolated portals for **Buyers**, **Sellers**, and **Admins** in a unified monorepo.
+- Guarantee transactional integrity during multi-vendor checkout, stock deduction, cancellations, and returns.
+- Provide resilient 3-tier product search (Meilisearch keyword + semantic vector similarity + PostgreSQL fallback).
+- Integrate practical AI capabilities (PDP Q&A, product comparison, trend intelligence, and safe catalog enrichment) without risking unverified data on live listings.
+
+### Multi-Vendor Marketplace Concept
+- A single parent `Order` can contain items from multiple sellers; MarketHub splits fulfillment into per-seller `OrderItem` groups so each merchant only sees and fulfills their own items.
+- Merchants cannot list products until an administrator reviews and approves their `SellerApplication`.
+
+### Key Highlights
+- **201** API route decorators across **19** FastAPI domain routers (`backend/app/api/router.py`).
+- **36** SQLAlchemy 2.0 ORM table models backed by **30** Alembic migrations.
+- **INR (`₹`)** currency formatting (`frontend/src/shared/utils/currency.ts`) and reload-free Light/Dark theme switching (`ThemeContext`).
 
 ---
 
-## 2. User Roles & Access Control (RBAC)
+## B. Features
 
-MarketHub enforces three isolated user roles:
+### Buyer Portal (`frontend/src/portals/storefront/`)
+- **Authentication & Account Management:** Email/password signup and login, Google OAuth 2.0 sign-in, password reset via verification codes, and saved shipping address book (`AuthModal`, `AddressManagementModal`).
+- **Product Browsing & Search:** Dynamic homepage sections, category pages (`/category/:slug`), public merchant storefronts (`/store/:id`), and hybrid keyword + semantic search (`/search`).
+- **Product Details & Variants:** Product Detail Pages (`/product/:id`) with variant selection, buyer reviews and helpfulness votes, *"Ask AI About This Product"*, and side-by-side product comparison (`ProductCompareModal`).
+- **Cart & Wishlist:** Slide-over cart drawer (`CartDrawer`) with stock/quantity synchronization and a persistent wishlist (`/wishlist`).
+- **Multi-Vendor Checkout:** Checkout summary grouped by seller (`POST /api/checkout/summary`), idempotency key protection, and atomic multi-seller order creation (`CheckoutModal`, `POST /api/orders`).
+- **Orders & Tracking:** Order history and status tracking across `BuyerOrdersModal` (`GET /api/orders`, `GET /api/orders/{order_id}`).
+- **Returns & Exchange Requests:** Order cancellation (`POST /api/orders/{order_id}/cancel`), item-level return/exchange requests with evidence image uploads (`POST /api/orders/items/{order_item_id}/return`), and return tracking.
+- **Deals & Offers:** Active seller deals and discount discovery (`/deals`, `GET /api/deals`).
 
-1. **BUYER:** Browse and search catalog, ask PDP AI / compare similar products, manage cart, wishlist, and shipping addresses, place multi-vendor orders, submit reviews, and request cancellations or returns.
-2. **SELLER:** Dedicated boutique storefront and Seller Console (`/seller`). Access is governed by the seller application lifecycle:
-   - `DRAFT`: Saved partial onboarding application.
-   - `PENDING`: Submitted application awaiting admin review inside a restricted status shell (`/seller/application-status`).
-   - `APPROVED`: Full Seller Console access (products, variants, seller offers/deals, inventory adjustments, order fulfillment, returns/refunds, buyer inquiries, review replies, and analytics).
-   - `REJECTED`: Declined application subject to configurable reapplication cooldown (`SELLER_REAPPLICATION_COOLDOWN_DAYS`, default `30`).
-3. **ADMIN:** Platform administration (`/admin`) covering seller application review & moderation, user account controls, product moderation, category management, deal management, autonomous homepage ranking & trend cache controls, platform settings, support query resolution, and audit logs.
+### Seller Portal (`frontend/src/portals/seller/`)
+- **Seller Registration & Application Status:** Multi-step onboarding (`SellerRegistrationPage`, `POST /api/seller/apply`) and restricted status shell (`SellerApplicationStatusShell`, `/seller/application-status`) for `DRAFT`, `PENDING`, and `REJECTED` states.
+- **Admin Approval Gate:** Access to merchant catalog and fulfillment endpoints is enforced server-side via `get_current_approved_seller`.
+- **Product & Inventory Management:** Create/edit/deactivate products, upload multiple images, manage variants, adjust stock with `InventoryAdjustment` audit trails, and view inventory forecasting.
+- **Bulk Price Updates:** Preview and apply bulk price changes across catalog items (`POST /api/seller/products/bulk-price-preview`, `POST /api/seller/products/bulk-price-update`).
+- **Order Fulfillment:** View seller-scoped order items (`GET /api/seller/orders`) and update fulfillment status (`PATCH /api/seller/orders/{order_item_id}/fulfillment`).
+- **Returns & Refund Management:** Review return requests, schedule pickups, record inspections, dispatch replacements, and process refunds (`SellerReturnsTab`, `SellerRefundsTab`).
+- **Seller Analytics & Support:** Overview KPIs, sales/profitability/shipping/demand/customer insights, activity history, notifications, and buyer inquiry replies.
+
+### Admin Portal (`frontend/src/portals/admin/`)
+- **Seller Application Approval & Rejection:** Review pending merchant applications (`GET /api/admin/seller-applications`, `PATCH /api/admin/seller-applications/{application_id}`) with configurable reapplication cooldowns.
+- **Product Moderation:** Inspect, approve, or suspend seller listings (`AdminSellerProductsTab`, `AdminProductInspectModal`).
+- **Category & Offer Management:** Manage marketplace taxonomy (`AdminCategoriesTab`) and seller offers/deals (`AdminOffersTab`).
+- **Order, Return & Review Management:** Platform-wide order oversight (`AdminOrdersTab`), return resolution (`AdminReturnsTab`), and review moderation (`AdminReviewsTab`).
+- **Homepage, Trending & Ranking Management:** Configure homepage sections and trigger/monitor `homepage_rankings_cache` and `trending_now_cache` refreshes (`POST /api/admin/homepage/rankings/refresh`, `POST /api/admin/homepage/trending/refresh`).
+- **Audit Logs, Support & Platform Settings:** Immutable `AdminAuditLog` viewer (`AdminAuditLogsTab`), support query resolution (`AdminQueriesTab`), notification monitoring, user management, and `PlatformSetting` controls.
 
 ---
 
-## 3. Technology Stack
+## C. Technology Stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite 8, ESLint 10, Vanilla CSS custom properties |
-| **Backend** | Python 3.13, FastAPI, Uvicorn, Pydantic v2, SlowAPI |
-| **Database & ORM** | PostgreSQL 17 (`psycopg` v3), SQLAlchemy 2.0, Alembic |
-| **Search** | Meilisearch v1.12, PostgreSQL fallback search, transactional `SearchSyncOutbox` |
-| **AI & Embeddings** | Groq API (`openai/gpt-oss-120b` default), Local Ollama (`qwen3:4b` LLM fallback, `nomic-embed-text:latest` 768-d embeddings) |
-| **Auth & Email** | Argon2id (`pwdlib` / `argon2-cffi`), PyJWT (`HS256`), Google OAuth 2.0 (`google-auth`), Brevo SMTP (`aiosmtplib`) |
-| **Testing & CI** | Pytest, `pytest-asyncio`, Ruff, TypeScript compiler (`tsc -b`), Vite build, ESLint, GitHub Actions |
+| **Frontend** | React 19 (`^19.3.1`), TypeScript (`~6.0.3`), Vite (`^8.3.4`), Vanilla CSS custom properties (`variables.css`), ESLint 10, Vitest (`^5.1.2`), Playwright (`^1.65.2`) |
+| **Backend** | Python 3.13, FastAPI (`>=0.115.0`), SQLAlchemy 2.0 (`>=2.0.30`), Pydantic v2 (`>=2.8.0`), Alembic (`>=1.13.0`), Uvicorn (`>=0.30.0`), PyJWT (`>=2.10.0`), Argon2id (`pwdlib[argon2]`, `argon2-cffi`), SlowAPI, `google-auth`, `aiosmtplib` |
+| **Database & Infrastructure** | PostgreSQL 17 (Alpine, `psycopg` v3), Meilisearch `v1.12`, Docker & Docker Compose, Nginx |
+| **AI & Search** | Groq API (`openai/gpt-oss-120b` default), Ollama (`qwen3:4b` LLM fallback, `nomic-embed-text:latest` 768-d embeddings), Hybrid RRF keyword + semantic search, PDP AI Q&A/comparison, Trend Intelligence, 3-phase Product Enrichment |
 
 ---
 
-## 4. System Architecture & Data Flow
+## D. System Architecture
 
-```text
-                        +---------------------------------------------+
-                        |                 User Browser                |
-                        +---------------------------------------------+
-                                       |              |
-                      Frontend (5173)  |              |  Backend API (8000)
-                                       v              v
-+-----------------------------------------------------------------------------------------+
-| Docker Network (`markethub-network`)                                                    |
-|                                                                                         |
-|   +--------------------------+                      +-------------------------------+   |
-|   |    markethub-frontend    |                      |       markethub-backend       |   |
-|   |    Node 22 / Vite HMR    |                      |    FastAPI (Python 3.13)      |   |
-|   |    Port: 5173 (Prod: 80) |                      |    Port: 8000                 |   |
-|   +--------------------------+                      +-------------------------------+   |
-|                                                              |             |            |
-|                                         postgres:5432        |             |            |
-|                                         +--------------------+             |            |
-|                                         |                                  |            |
-|                                         v                                  v            |
-|                         +------------------------------+     +------------------------+ |
-|                         |      markethub-postgres      |     |  markethub-meilisearch | |
-|                         |      PostgreSQL 17 Alpine    |     |  Meilisearch v1.12     | |
-|                         |      Host: 5433 / Cont: 5432 |     |  Host: 7700 / Cont: 7700 |
-|                         +------------------------------+     +------------------------+ |
-|                                         |                                  |            |
-|                                         v                                  v            |
-|                                 Named Volume                       Named Volume         |
-|                          (markethub_postgres_data)          (markethub_meilisearch_data)|
-+-----------------------------------------------------------------------------------------+
-                                          |
-                                          | (host.docker.internal:host-gateway)
-                                          v
-                         +-----------------------------------+
-                         | Host: Ollama LLM & Embeddings     |
-                         | Port: 11434 (qwen3:4b / nomic)    |
-                         +-----------------------------------+
+MarketHub is organized as a monorepo with a React SPA frontend, a modular FastAPI backend, embedded background worker threads, and containerized infrastructure.
+
+```mermaid
+flowchart TB
+    Browser["User Browser (Buyer / Seller / Admin)"]
+    Nginx["Nginx / Vite Dev Server (Port 80 / 5173)"]
+    API["FastAPI Backend (Port 8000, 19 Domain Routers)"]
+    PG[("PostgreSQL 17 (36 ORM Tables)")]
+    Meili[("Meilisearch v1.12 (products index)")]
+    SyncWorker["EmbeddedSearchSyncWorkerThread (SKIP LOCKED Outbox)"]
+    RankWorker["EmbeddedHomepageRankingWorkerThread"]
+    LLM["Groq API (Primary) / Ollama (qwen3:4b & nomic-embed-text)"]
+    SMTP["Brevo SMTP (aiosmtplib)"]
+
+    Browser --> Nginx
+    Nginx -->|/api & /uploads| API
+    API -->|SQLAlchemy 2.0| PG
+    API -->|Keyword Search| Meili
+    API -->|AI & Embeddings| LLM
+    API -->|Transactional Email| SMTP
+    SyncWorker -->|Polls search_sync_outbox| PG
+    SyncWorker -->|Upsert / Delete Docs| Meili
+    RankWorker -->|Refreshes homepage_rankings_cache| PG
 ```
 
-### Core Architectural Guarantees
-- **Multi-Vendor Order Isolation:** Checkout creates one parent `Order` and per-seller `OrderItem` rows; sellers only view/fulfill their own items. Stock is deducted atomically with `with_for_update()`.
-- **Transactional Outbox Search Sync:** Catalog mutations enqueue `SearchSyncOutbox` jobs inside the same PostgreSQL transaction. The embedded `SearchSyncWorker` drains jobs asynchronously to Meilisearch with exponential backoff and dead-letter tracking.
-- **3-Tier Search Resilience:** Tier 1 Meilisearch → Tier 2 semantic vector similarity → Tier 3 PostgreSQL fallback when Meilisearch is unreachable.
+### Monorepo Component Breakdown
+- **Frontend Portals (`frontend/src/portals/`):** Role-specific views in `storefront/`, `seller/`, and `admin/`, sharing auth, user, support, and theme services from `frontend/src/shared/`.
+- **Backend API (`backend/app/api/`):** [router.py](backend/app/api/router.py) mounts 19 domain routers: `system`, `auth`, `user`, `products`, `categories`, `search`, `cart`, `wishlist`, `addresses`, `orders`, `checkout`, `seller`, `admin`, `stores`, `homepage`, `deals`, `support`, `webhooks`, and `telemetry`.
+- **Database & ORM (`backend/app/models/`, `backend/app/db/session.py`):** SQLAlchemy 2.0 declarative models with Alembic versioned migrations.
+- **Background Workers (`backend/app/workers/`):** Started in [main.py](backend/app/main.py) on app startup (disabled automatically when `TESTING` is active).
+- **AI & Search Services (`backend/app/services/`, `backend/app/search/`):** Decoupled search retrievers, query understanding, embedding generation, PDP AI, trend scoring, and staged catalog enrichment.
 
 ---
 
-## 5. Repository & Folder Structure
+## E. Important Technical Workflows
+
+### 1. Authentication & RBAC
+- Passwords are hashed with Argon2id via `PasswordHash.recommended()` in [security.py](backend/app/core/security.py).
+- `create_access_token` issues HS256 JWTs containing `sub`, `iat`, `exp`, and a unique `jti`.
+- On logout, `revoke_token` persists the token hash and `jti` to `revoked_tokens` and purges expired records.
+- `get_current_user` in [dependencies.py](backend/app/core/dependencies.py) rejects revoked tokens, suspended/deleted accounts, and tokens issued at or before `tokens_revoked_at` or `password_changed_at`.
+- `get_current_admin` and `get_current_approved_seller` enforce `ADMIN` and `APPROVED` seller privileges.
+
+### 2. Seller Application & Approval
+- A registered user submits store/KYC details via `POST /api/seller/apply` (`DRAFT` or `PENDING`).
+- Until approved, `/seller` routes render `SellerApplicationStatusShell` and merchant endpoints return `403 Forbidden`.
+- Admins review applications via `PATCH /api/admin/seller-applications/{application_id}`. Rejected applications enforce a configurable cooldown (`SELLER_REAPPLICATION_COOLDOWN_DAYS`, default `30`).
+
+### 3. Multi-Vendor Checkout & Inventory Management
+```mermaid
+sequenceDiagram
+    participant Buyer
+    participant OrdersAPI as POST /api/orders
+    participant DB as PostgreSQL (Transaction)
+    participant Outbox as search_sync_outbox
+
+    Buyer->>OrdersAPI: Submit checkout + Idempotency-Key
+    OrdersAPI->>DB: Check existing order by idempotency_key
+    OrdersAPI->>DB: Lock Product & ProductVariant rows (FOR UPDATE)
+    DB-->>OrdersAPI: Validate sellable status & available_stock >= qty
+    OrdersAPI->>DB: Create 1 Order + per-seller OrderItem rows
+    OrdersAPI->>DB: Deduct stock & insert InventoryAdjustment logs
+    OrdersAPI->>Outbox: Enqueue SYNC_PRODUCT (same transaction)
+    OrdersAPI->>DB: Commit transaction
+    OrdersAPI-->>Buyer: 201 Created (OrderResponse)
+```
+- Cancellations and approved returns restore stock atomically via `_restore_order_item_inventory` in [order_service.py](backend/app/services/order_service.py) using `with_for_update()` and record positive `InventoryAdjustment` entries.
+
+### 4. Search Synchronization & Outbox Processing
+- Catalog mutations (`create`, `update`, `delete`, stock adjustments, offer changes, moderation) call `enqueue_product_sync` or `enqueue_product_removal` in [search_sync.py](backend/app/search/search_sync.py) **before** `db.commit()`.
+- `EmbeddedSearchSyncWorkerThread` in [search_sync_worker.py](backend/app/workers/search_sync_worker.py) polls `search_sync_outbox` using `SELECT ... FOR UPDATE SKIP LOCKED`, batches updates to Meilisearch, and retries failures with exponential backoff (`min(300, 2 ** retry_count)` seconds) up to `max_retries` before marking dead-letter jobs.
+
+### 5. Hybrid Search & PostgreSQL Fallback
+- `HybridSearchRetriever.search` in [search_service.py](backend/app/search/search_service.py) combines:
+  1. **Meilisearch Keyword Retrieval** (typo-tolerant, taxonomy synonyms, `is_in_stock = true` filter).
+  2. **Dense Vector Semantic Retrieval** (768-d `ProductEmbedding` JSONB vectors via Ollama `nomic-embed-text:latest`).
+  3. **Reciprocal Rank Fusion (RRF)** to merge keyword and semantic rankings.
+- If Meilisearch is unreachable or raises an exception, `HybridSearchRetriever` transparently falls back to `PostgresqlRetriever.search` (`search_mode="postgresql_fallback"`).
+
+### 6. AI Product Enrichment & Controlled Publishing
+- **Phase 1 (Classification & Validation):** `product_classification_service.py` routes items to `CATALOG_BASED_AI`, `EXTERNAL_RESEARCH`, or `MANUAL_REVIEW`. `product_enrichment_validator.py` runs 9 factual grounding checks (`PASSED`, `WARNING`, `FAILED`).
+- **Phase 2 (Staging):** `enrich_catalog_batch.py` stages proposals into `product_enrichment_drafts` without altering live `products`.
+- **Phase 3 (Controlled Publishing):** `cli/publish_enrichment_drafts.py` publishes only `PENDING_REVIEW` + `PASSED` drafts, updates `description` and non-conflicting `specifications` (never `price`, `stock_quantity`, `is_active`, or `moderation_status`), enqueues `SYNC_PRODUCT`, and supports `--rollback`.
+
+### 7. Trending & Homepage Ranking
+- `EmbeddedHomepageRankingWorkerThread` ([ranking_worker.py](backend/app/workers/ranking_worker.py)) periodically refreshes `homepage_rankings_cache` (`RANKING_WORKER_INTERVAL_SECONDS`, default `900s`).
+- `trending_engine_service.py` and `trend_ai_service.py` aggregate demand telemetry (`product_demand_events`, `search_demand_events`) into `trending_now_cache`.
+
+---
+
+## F. Database Architecture
+
+- **Engine:** PostgreSQL 17 (`psycopg` v3 driver) managed via SQLAlchemy 2.0 (`backend/app/db/session.py`).
+- **Schema Scale (Verified):** **36** ORM table models (`__tablename__`) across `backend/app/models/*.py` and **30** versioned Alembic migration scripts in `backend/alembic/versions/`.
+- **Model Groups:**
+  - **Users & Auth:** `User`, `SellerApplication`, `RevokedToken`, `PasswordResetToken`, `VerificationCode`, `UserAddress`.
+  - **Catalog & Enrichment:** `Category`, `Product`, `ProductVariant`, `ProductReview`, `ProductReviewVote`, `InventoryAdjustment`, `SellerOffer`, `ProductEmbedding`, `ProductEnrichmentDraft`.
+  - **Commerce & Returns:** `Cart`, `CartItem`, `Wishlist`, `WishlistItem`, `Order`, `OrderItem`, `ReturnRequest`, `ReturnPickup`, `ReturnTrackingEvent`, `RefundRequest`.
+  - **Platform, Search & Telemetry:** `SupportQuery`, `SupportQueryReply`, `PlatformSetting`, `AdminAuditLog`, `SellerNotification`, `SellerAuditLog`, `HomepageRankingsCache`, `TrendingNowCache`, `SearchSyncOutbox`, `ProductDemandEvent`, `SearchDemandEvent`.
+- **Transaction & Migration Management:**
+  - Critical inventory and outbox operations run inside single SQLAlchemy transactions with `with_for_update()` / `with_for_update(skip_locked=True)`.
+  - Schema changes are applied via `alembic upgrade head` (and automatically on container start when `RUN_MIGRATIONS_ON_START=true` in `backend/docker-entrypoint.sh`).
+
+---
+
+## G. Project Folder Structure
 
 ```text
 MarketHub/
 ├── .github/
 │   └── workflows/
-│       ├── backend-ci.yml              # Ruff lint, app import, pytest collection & unit tests
-│       └── frontend-ci.yml             # ESLint, TypeScript check & Vite production build
-├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   │   └── App.tsx                 # Main SPA orchestrator, auth/role guards, modal state
-│   │   ├── portals/                    # Role-based portal surfaces
-│   │   │   ├── storefront/             # Buyer catalog, PDP, cart, checkout, orders, wishlist
-│   │   │   ├── seller/                 # Seller onboarding, dashboard, inventory, offers, analytics
-│   │   │   └── admin/                  # Admin portal, moderation, categories, settings, logs
-│   │   ├── shared/                     # Auth, user/support services, ThemeContext, shared UI/utils
-│   │   ├── styles/                     # variables.css, global.css, component stylesheets
-│   │   └── main.tsx                    # React DOM root entrypoint
-│   ├── tests/                          # Frontend unit & integration tests
-│   ├── public/                         # Static assets (favicon.svg)
-│   ├── index.html                      # SPA HTML entry point
-│   ├── package.json / package-lock.json
-│   ├── vite.config.ts / tsconfig*.json / eslint.config.js
-│   ├── Dockerfile                      # Multi-stage frontend image (dev + nginx prod)
-│   └── nginx.conf                      # Production SPA & API reverse-proxy config
+│       ├── backend-ci.yml              # Ruff lint, pytest unit/integration, Postgres concurrency job
+│       └── frontend-ci.yml             # ESLint, Vitest, tsc + Vite build, Playwright E2E
 ├── backend/
+│   ├── alembic/
+│   │   ├── env.py
+│   │   └── versions/                   # 30 Alembic migration scripts
 │   ├── app/
-│   │   ├── main.py                     # Canonical ASGI entrypoint (uvicorn app.main:app)
 │   │   ├── api/
 │   │   │   ├── router.py               # Central router mounting 19 domain routers
-│   │   │   └── routes/                 # Domain endpoints (auth, products, orders, seller, admin, search, etc.)
-│   │   ├── core/                       # config.py, dependencies.py, search.py, security.py, auth.py
+│   │   │   └── routes/                 # addresses, admin, auth, cart, categories, checkout, deals, etc.
+│   │   ├── core/                       # config.py, dependencies.py, security.py
 │   │   ├── db/session.py               # SQLAlchemy engine, SessionLocal, Base, get_db
-│   │   ├── models/                     # SQLAlchemy ORM models
-│   │   ├── schemas/                    # Pydantic v2 schemas
-│   │   ├── services/                   # Domain services (cart, order, enrichment, embeddings, trending, AI)
+│   │   ├── integrations/               # email_templates.py, notifications.py, shipping_providers.py
+│   │   ├── models/                     # 36 SQLAlchemy ORM models
+│   │   ├── schemas/                    # Pydantic v2 request/response schemas
+│   │   ├── search/                     # hybrid search, Meilisearch client, embeddings, outbox sync
+│   │   ├── services/                   # cart, order, offer, AI, enrichment, trending, ranking services
 │   │   ├── workers/                    # search_sync_worker.py, ranking_worker.py
-│   │   ├── integrations/               # notifications.py, email_templates.py (Brevo SMTP), shipping_providers.py
-│   │   └── search/                     # meilisearch_client, product_document, visibility, embeddings, taxonomy, search services
-│   ├── cli/                            # publish_enrichment_drafts, reindex/reconcile_meilisearch, generate_embeddings, create_admin, seed_*
-│   ├── scripts/                        # Catalog enhancement, audit & verification scripts
-│   ├── alembic/                        # Alembic config & versions/ (0001–0028 + return pickup tracking)
-│   ├── tests/                          # Unified backend unit, integration & regression test suite
+│   │   └── main.py                     # FastAPI app entrypoint & embedded worker lifecycle
+│   ├── cli/                            # create_admin, publish_enrichment_drafts, reindex/reconcile, seed_*
+│   ├── scripts/                        # Catalog audit & helper scripts
+│   ├── tests/                          # 101 test_*.py files (795 collected tests)
 │   ├── Dockerfile
+│   ├── docker-entrypoint.sh
 │   ├── pyproject.toml                  # Pytest, Ruff & Mypy configuration
 │   └── requirements.txt
+├── frontend/
+│   ├── public/                         # Static assets
+│   ├── src/
+│   │   ├── app/                        # App.tsx root orchestrator
+│   │   ├── portals/
+│   │   │   ├── admin/                  # Admin portal routes, layout, pages, components
+│   │   │   ├── seller/                 # Seller onboarding, dashboard, components
+│   │   │   └── storefront/             # Buyer catalog, PDP, cart, checkout, orders, wishlist
+│   │   ├── shared/                     # Auth, user/support services, ThemeContext, shared UI/utils
+│   │   └── styles/                     # variables.css, global.css, component stylesheets
+│   ├── tests/
+│   │   ├── unit/                       # Vitest unit tests
+│   │   ├── integration/                # Vitest integration tests
+│   │   └── e2e/                        # Playwright E2E tests (markethub.spec.ts)
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   └── vite.config.ts
 ├── infrastructure/
 │   ├── docker/
-│   │   ├── docker-compose.yml          # Development stack (Postgres, Meilisearch, Backend, Frontend)
-│   │   └── docker-compose.prod.yml     # Production stack (Nginx SPA + isolated private data tier)
+│   │   ├── docker-compose.yml          # Development stack
+│   │   └── docker-compose.prod.yml     # Production stack (Nginx + isolated data network)
 │   └── postgres/
-│       └── 01_init.sql                 # Initial PostgreSQL bootstrap dump
+│       └── 01_init.sql                 # Initial PostgreSQL bootstrap script
 ├── .env.example
+├── backend/.env.example
+├── LICENSE
 └── README.md
 ```
 
 ---
 
-## 6. API & Database Architecture
+## H. Installation and Local Setup
 
-### API Routers (`backend/app/api/router.py`)
-19 domain routers are mounted on `api_router`:
-- `system`, `auth`, `user`, `products`, `categories`, `search`, `cart`, `wishlist`, `addresses`, `orders`, `checkout`, `seller`, `admin`, `stores`, `homepage`, `deals`, `support`, `webhooks`, `telemetry`.
+### Prerequisites
+- **Docker & Docker Compose** (recommended), or local **Python 3.11+ (3.13 used in CI)**, **Node.js 22+**, **PostgreSQL 17**, and **Meilisearch v1.12**.
+- Optional for AI features: **Groq API key** and/or local **Ollama** (`qwen3:4b`, `nomic-embed-text:latest`).
 
-### Key Database Tables (`backend/app/models/`)
-- **Users & Auth:** `users`, `seller_applications`, `revoked_tokens`, `password_reset_tokens`, `verification_codes`, `user_addresses`.
-- **Catalog & Enrichment:** `categories`, `products`, `product_variants`, `product_reviews`, `product_review_votes`, `inventory_adjustments`, `seller_offers`, `product_embeddings`, `product_enrichment_drafts`.
-- **Commerce & Support:** `carts`, `cart_items`, `wishlists`, `wishlist_items`, `orders`, `order_items`, `return_requests`, `return_pickups`, `return_tracking_events`, `refund_requests`, `support_queries`, `support_query_replies`.
-- **Platform, Search & Telemetry:** `platform_settings`, `admin_audit_logs`, `seller_notifications`, `seller_audit_logs`, `homepage_rankings_cache`, `trending_now_cache`, `search_sync_outbox`, `product_demand_events`, `search_demand_events`.
-
----
-
-## 7. Environment Configuration
-
-Copy the environment templates before starting:
-
+### 1. Clone the Repository
 ```bash
-# Root Docker Compose environment
+git clone https://github.com/Aryxn-Gupta/MarketHub.git
+cd MarketHub
+```
+
+### 2. Configure Environment Files
+```bash
+# Root environment for Docker Compose
 cp .env.example .env
 
-# Backend environment (for local or container overrides)
+# Backend environment
 cp backend/.env.example backend/.env
 ```
+Populate required values (especially `POSTGRES_PASSWORD`, `JWT_SECRET_KEY`, `SECRET_KEY`, and `MEILI_MASTER_KEY`).
 
-Key variables (never commit real `.env` files):
+### 3. Option A — Docker Development Setup (Recommended)
+```bash
+docker compose -f infrastructure/docker/docker-compose.yml --env-file .env build
+docker compose -f infrastructure/docker/docker-compose.yml --env-file .env up -d
+```
+- **Frontend (Vite HMR):** `http://localhost:5173`
+- **Backend API:** `http://localhost:8000`
+- **Swagger UI / ReDoc:** `http://localhost:8000/docs` and `http://localhost:8000/redoc`
+- **PostgreSQL:** `localhost:5433` (host) / `postgres:5432` (internal)
+- **Meilisearch:** `http://localhost:7700`
 
-| Variable | Purpose | Default / Example |
-|---|---|---|
-| `DATABASE_URL` | PostgreSQL SQLAlchemy URL | `postgresql+psycopg://postgres:<pw>@localhost:5432/markethub` |
-| `POSTGRES_HOST_PORT` | Host port mapped to Docker Postgres | `5433` |
-| `JWT_SECRET_KEY` | JWT signing key (min 32 chars) | *(required secret)* |
-| `CORS_ORIGINS` | Allowed frontend origins | `http://localhost:5173,http://127.0.0.1:5173` |
-| `GOOGLE_CLIENT_ID` | Google OAuth 2.0 client ID | *(optional)* |
-| `MEILI_HOST` / `MEILI_MASTER_KEY` / `MEILI_INDEX` | Meilisearch connection | `http://meilisearch:7700` / `<key>` / `products` |
-| `LLM_MAIN_PROVIDER` / `GROQ_API_KEY` / `GROQ_MODEL` | Primary LLM provider | `groq` / `<key>` / `openai/gpt-oss-120b` |
-| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | Local Ollama LLM fallback | `http://host.docker.internal:11434` / `qwen3:4b` |
-| `ENABLE_SEMANTIC_SEARCH` / `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` | Vector embeddings | `true` / `ollama` / `nomic-embed-text:latest` |
-| `BREVO_SMTP_HOST` / `BREVO_SMTP_PORT` / `BREVO_SMTP_LOGIN` / `BREVO_SMTP_KEY` | Transactional email | `smtp-relay.brevo.com` / `587` |
-| `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Initial admin seed | `create_admin.py` |
+### 4. Database Migrations & Admin Bootstrap
+```bash
+# Inside Docker
+docker compose -f infrastructure/docker/docker-compose.yml exec backend alembic upgrade head
+docker compose -f infrastructure/docker/docker-compose.yml exec backend python -m cli.create_admin
+```
+
+### 5. Option B — Local Startup (Without Docker)
+
+**Backend:**
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+python -m cli.create_admin
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+**Frontend:**
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
 ---
 
-## 8. Docker Setup & Deployment (Recommended)
+## I. Environment Variables
 
-### Development Stack (`infrastructure/docker/docker-compose.yml`)
+All templates are defined in [.env.example](.env.example) and [backend/.env.example](backend/.env.example). Never commit `.env` or `backend/.env`.
 
-Add `COMPOSE_FILE=infrastructure/docker/docker-compose.yml` to `.env` (or pass `-f infrastructure/docker/docker-compose.yml --env-file .env`):
+### Database
+| Variable | Purpose |
+|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST_PORT` | Docker PostgreSQL container settings and host port mapping (`5433` default in dev) |
+| `DATABASE_URL` | SQLAlchemy PostgreSQL connection string (`postgresql+psycopg://...`) |
+| `POSTGRES_PASSWORD_URL_ENCODED` | URL-encoded password used by `docker-compose.prod.yml` |
 
+### Authentication & Security
+| Variable | Purpose |
+|---|---|
+| `JWT_SECRET_KEY`, `SECRET_KEY` | Signing secret for JWT tokens (min 32 characters required) |
+| `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT algorithm (`HS256`) and token TTL (`30`–`60` minutes) |
+| `RATE_LIMIT_LOGIN`, `RATE_LIMIT_SIGNUP`, `RATE_LIMIT_DEFAULT` | SlowAPI rate limits (`10/minute`, `5/minute`, `100/minute`) |
+| `TRUSTED_PROXY_CIDRS` | Comma-separated trusted proxy CIDRs for `X-Forwarded-For` parsing |
+| `CORS_ORIGINS` | Allowed frontend origins |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial admin bootstrap credentials for `cli/create_admin.py` |
+| `SELLER_REAPPLICATION_COOLDOWN_DAYS` | Cooldown days after seller rejection (default `30`) |
+
+### Google OAuth & Webhooks
+| Variable | Purpose |
+|---|---|
+| `GOOGLE_CLIENT_ID` | Backend Google OAuth 2.0 token verification client ID |
+| `VITE_GOOGLE_CLIENT_ID` | Frontend Google OAuth 2.0 client ID |
+| `SHIPROCKET_WEBHOOK_SECRET` | `X-API-Key` shared secret for `POST /api/webhooks/returns/tracking` |
+
+### Email (Brevo & Generic SMTP)
+| Variable | Purpose |
+|---|---|
+| `BREVO_SMTP_HOST`, `BREVO_SMTP_PORT`, `BREVO_SMTP_LOGIN`, `BREVO_SMTP_KEY` | Primary Brevo SMTP relay credentials |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Sender identity for transactional emails |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_TLS` | Optional generic SMTP fallback |
+
+### AI Providers
+| Variable | Purpose |
+|---|---|
+| `LLM_MAIN_PROVIDER`, `LLM_FALLBACK_PROVIDER` | Primary (`groq`) and fallback (`ollama`) LLM providers |
+| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_BASE_URL`, `GROQ_TIMEOUT_SECONDS` | Groq API credentials and model (`openai/gpt-oss-120b`) |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_GEN_MODEL` | Local Ollama endpoint and model (`qwen3:4b`) |
+| `NVIDIA_API_KEY`, `NVIDIA_BASE_URL` | Optional NVIDIA API provider |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY` | Optional alternative embedding/AI keys |
+
+### Search & Embeddings
+| Variable | Purpose |
+|---|---|
+| `MEILI_HOST`, `MEILI_MASTER_KEY`, `MEILI_INDEX`, `MEILI_HOST_PORT` | Meilisearch connection and index configuration |
+| `ENABLE_MEILISEARCH_AUTO_INIT` | Auto-initialize `products` index on startup |
+| `ENABLE_SEMANTIC_SEARCH`, `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `OLLAMA_EMBED_MODEL` | Vector search settings (`ollama`, `nomic-embed-text:latest`, `768`) |
+| `SEMANTIC_MIN_SIMILARITY`, `HYBRID_SEARCH_STRATEGY`, `HYBRID_RRF_K`, `HYBRID_WEIGHT_KEYWORD`, `HYBRID_WEIGHT_SEMANTIC` | Hybrid RRF search tuning parameters |
+
+### Background Workers & Frontend
+| Variable | Purpose |
+|---|---|
+| `ENABLE_EMBEDDED_SEARCH_WORKER`, `SEARCH_SYNC_WORKER_INTERVAL_SECONDS`, `SEARCH_SYNC_WORKER_BATCH_SIZE` | Embedded `SearchSyncOutbox` worker controls |
+| `ENABLE_EMBEDDED_RANKING_WORKER`, `RANKING_WORKER_INTERVAL_SECONDS` | Embedded `HomepageRankingWorker` schedule (`900s`) |
+| `RUN_MIGRATIONS_ON_START` | Run `alembic upgrade head` automatically in `docker-entrypoint.sh` |
+| `VITE_API_BASE_URL`, `VITE_API_URL` | Frontend API base URL (`http://localhost:8000`) |
+
+---
+
+## J. Testing and Quality
+
+### Commands
+
+**Backend (`backend/`):**
 ```bash
-# Build and start all services (Postgres, Meilisearch, Backend, Frontend)
-docker compose build
-docker compose up -d
+# Lint
+ruff check .
 
-# Check container health and logs
-docker compose ps
-docker compose logs -f backend
+# Format check
+ruff format --check app tests
+
+# CI unit & integration suite (excludes live Postgres/Meilisearch/Groq/SMTP tests)
+pytest tests/ \
+  --ignore=tests/test_postgres_concurrency.py \
+  --ignore=tests/test_groq.py \
+  --ignore=tests/test_groq_llm_integration.py \
+  --ignore=tests/test_email_integration.py \
+  --ignore=tests/test_meilisearch_client.py \
+  --ignore=tests/test_meilisearch_outbox_resilience.py \
+  --ignore=tests/test_reconciliation.py \
+  --ignore=tests/test_reindex.py \
+  --ignore=tests/test_search_service.py \
+  --ignore=tests/test_search_sync.py \
+  --ignore=tests/test_search_accuracy.py \
+  --ignore=tests/test_search_relevance.py \
+  --ignore=tests/test_search_optimization_phase_1.py \
+  --ignore=tests/search/test_search_compatibility.py \
+  --ignore=tests/search/test_index_sync.py \
+  --ignore=tests/search/test_meilisearch_200.py \
+  --ignore=tests/search/test_search_relevance_fixes.py \
+  --ignore=tests/test_intelligent_discovery.py \
+  --ignore=tests/test_persistent_outbox.py \
+  --ignore=tests/test_stage_7_e2e_audit.py \
+  --ignore=tests/test_phase_1_verification.py \
+  -q --tb=short
 ```
 
-**Exposed Development Ports:**
-- Frontend (Vite HMR): `http://localhost:5173`
-- Backend API: `http://localhost:8000` (Swagger: `/docs`, ReDoc: `/redoc`)
-- PostgreSQL 17: `localhost:5433` (internal `postgres:5432`)
-- Meilisearch: `http://localhost:7700`
+**Frontend (`frontend/`):**
+```bash
+npm run lint
+npm test
+npm run build
+npm run test:e2e
+```
 
-> **Volume Safety:** `docker compose down` stops containers while preserving named volumes (`markethub_postgres_data`, `markethub_meilisearch_data`, `markethub_uploads_data`). Only use `docker compose down -v` if you intend to wipe all database and search index volumes.
+### Latest Audited Verification Results
 
-### Production Stack (`infrastructure/docker/docker-compose.prod.yml`)
-- Serves the built React SPA via Nginx (`frontend/nginx.conf`), reverse-proxying `/api/` and `/uploads/` to the backend.
-- Keeps PostgreSQL and Meilisearch on an isolated internal network (`markethub-network-prod`) with no public host ports.
-- Runs the backend container as a non-root user (`markethub`) with automatic Alembic migrations (`RUN_MIGRATIONS_ON_START=true`).
-- **TLS Termination:** Nginx inside `docker-compose.prod.yml` listens on HTTP port `80` only; terminate HTTPS/TLS at an external reverse proxy or load balancer in front of port `80` before exposing to public traffic.
+| Check | Result | Notes |
+|---|---|---|
+| **Backend Ruff Lint** (`ruff check .`) | **Passed** | All checks passed |
+| **Backend Ruff Format Check** (`ruff format --check app tests`) | **Failed** | 172 files require formatting (35 already formatted); not gated in CI |
+| **Backend Pytest** (CI-filtered suite) | **615 passed, 0 failed** | 795 tests collected across 101 files; 180 external-service/Postgres-concurrency tests excluded |
+| **Frontend ESLint** (`npm run lint`) | **Passed** | Exit code 0 |
+| **Frontend Vitest** (`npm test`) | **12 passed, 0 failed** | 5 unit/integration test files |
+| **Frontend Production Build** (`npm run build`) | **Passed** | `tsc -b && vite build` transformed 144 modules |
+| **Playwright E2E** (`npm run test:e2e`) | **Not Run** | 3 tests exist in `frontend/tests/e2e/markethub.spec.ts` |
+
+---
+
+## K. Security
+
+- **Password Hashing:** Argon2id (`pwdlib` / `argon2-cffi`).
+- **JWT Sessions & Revocation:** HS256 JWTs with unique `jti` claims, persistent `RevokedToken` blocklist on logout, and automatic rejection of tokens issued prior to `tokens_revoked_at` or `password_changed_at`.
+- **Role-Based Access Control:** Strict separation of `BUYER`, `SELLER` (must hold an `APPROVED` `SellerApplication`), and `ADMIN` routes.
+- **Rate Limiting & Proxy Validation:** SlowAPI rate limiting on auth/public endpoints (`RATE_LIMIT_LOGIN`, `RATE_LIMIT_SIGNUP`, `RATE_LIMIT_DEFAULT`) with `TRUSTED_PROXY_CIDRS` validation before trusting `X-Forwarded-For`.
+- **Webhook Verification:** Constant-time HMAC comparison (`hmac.compare_digest`) against `SHIPROCKET_WEBHOOK_SECRET`.
+- **Environment-Based Secrets:** `.env` and `backend/.env` are gitignored; `JWT_SECRET_KEY` is mandatory at backend startup.
+- **Production Network Isolation:** `docker-compose.prod.yml` enforces required secrets (`:?`) and isolates PostgreSQL and Meilisearch on an internal Docker network without host port bindings.
+
+**Deployment Consideration:** Nginx in `docker-compose.prod.yml` listens on HTTP port `80` only. Place an external TLS-terminating reverse proxy or load balancer in front of port `80` in production.
+
+---
+
+## L. Current Limitations and Pending Features
+
+1. **Online Prepaid Payment Gateway Pending:** `POST /api/orders` and `CheckoutModal.tsx` support `COD` and `PREPAID_PENDING`, but no live payment gateway (such as Razorpay or Stripe) is integrated to process online payments or transition `PREPAID_PENDING` to `PAID`.
+2. **Newsletter Subscription Not Implemented:** `NewsletterSection.tsx` is mounted in `StorefrontRoutes.tsx` but returns `null` until a backend newsletter endpoint and database model are implemented.
+3. **Playwright E2E Tests Not Run in Audit:** The 3 Playwright tests in `frontend/tests/e2e/markethub.spec.ts` were not executed during the latest audit.
+4. **Live External Services Not Verified in Audit:** Live Meilisearch indexing/search, PostgreSQL `FOR UPDATE` concurrency tests, Groq/Ollama LLM calls, and Brevo SMTP email delivery were excluded in the sandboxed audit run.
+5. **Backend Formatting Drift:** `ruff format --check app tests` currently reports 172 files needing formatting.
+
+---
+
+## M. Deployment
+
+- **Development (`infrastructure/docker/docker-compose.yml`):** Runs PostgreSQL 17, Meilisearch v1.12, FastAPI (with dev fallback defaults for local convenience), and Vite HMR.
+- **Production (`infrastructure/docker/docker-compose.prod.yml`):**
+  - Builds and serves the React SPA via **Nginx** (`frontend/nginx.conf`), reverse-proxying `/api/` and `/uploads/` to `backend:8000`.
+  - Runs PostgreSQL and Meilisearch on an isolated `markethub-network-prod` bridge network with no exposed host ports.
+  - Requires `POSTGRES_PASSWORD`, `POSTGRES_PASSWORD_URL_ENCODED`, `MEILI_MASTER_KEY`, `JWT_SECRET_KEY`, and `SECRET_KEY` to be explicitly provided.
+  - Terminates HTTP on port `80`; configure external HTTPS/TLS termination before public traffic.
 
 ```bash
 docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env build
@@ -252,150 +498,24 @@ docker compose -f infrastructure/docker/docker-compose.prod.yml --env-file .env 
 
 ---
 
-## 9. Local Development Setup (Without Docker)
+## N. Screenshots
 
-### Backend
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
+> **Note:** No UI screenshots are currently tracked in the repository. Add captured screenshots under `docs/screenshots/` and update the placeholders below when ready.
 
-### Frontend
-```bash
-cd frontend
-npm ci
-npm run dev
-```
+| View | Preview |
+|---|---|
+| **Buyer Storefront & Search** | *Placeholder: `docs/screenshots/storefront.png`* |
+| **Product Detail Page & Ask AI** | *Placeholder: `docs/screenshots/pdp-ai.png`* |
+| **Seller Console & Analytics** | *Placeholder: `docs/screenshots/seller-console.png`* |
+| **Admin Moderation & Rankings** | *Placeholder: `docs/screenshots/admin-portal.png`* |
 
 ---
 
-## 10. Database Migrations, Backups & Admin Bootstrap
+## O. License and Contribution
 
-### Alembic Migrations
-```bash
-# Inside Docker
-docker compose exec backend alembic current
-docker compose exec backend alembic upgrade head
-
-# Create a new migration
-docker compose exec backend alembic revision --autogenerate -m "describe_changes"
-```
-
-### Initial Admin Bootstrap
-```bash
-docker compose exec backend python -m cli.create_admin
-```
-
-### PostgreSQL Backup & Restore (Docker)
-```bash
-# Create backup
-docker compose exec postgres pg_dump -U postgres -d markethub -F c -b -v -f /tmp/backup.dump
-docker compose cp postgres:/tmp/backup.dump ./infrastructure/postgres/postgres_docker_backup.dump
-
-# Restore plain SQL dump
-docker compose exec -T postgres psql -U postgres -d markethub < ./infrastructure/postgres/01_init.sql
-```
-
----
-
-## 11. Authentication & Security
-
-- **Password Hashing:** Argon2id (`pwdlib` / `argon2-cffi`).
-- **JWT Sessions:** PyJWT (`HS256`) with JTI-based token revocation persisted in `revoked_tokens`.
-- **Google OAuth 2.0:** Verified server-side via `google-auth` (`app/services/google_auth_service.py`).
-- **Rate Limiting & Proxy Awareness:** SlowAPI (`RATE_LIMIT_LOGIN`, `RATE_LIMIT_SIGNUP`, `RATE_LIMIT_DEFAULT`) with configurable `TRUSTED_PROXY_CIDRS`.
-- **Seller Onboarding Isolation:** Unapproved sellers (`DRAFT`, `PENDING`, `REJECTED`) cannot access merchant catalog/fulfillment endpoints.
-
----
-
-## 12. Search, Meilisearch, Embeddings & AI Architecture
-
-- **Meilisearch Sync & Maintenance:**
-  - `backend/app/search/search_sync.py` enqueues `SYNC_PRODUCT`, `REMOVE_PRODUCT`, `SYNC_SELLER`, and `RECONCILE_PRODUCTS` into `search_sync_outbox`.
-  - On startup, `backend/app/main.py` initializes the `products` index and auto-reindexes if empty.
-  - Manual reindex / reconciliation CLIs:
-    ```bash
-    docker compose exec backend python -m cli.reindex_meilisearch
-    docker compose exec backend python -m cli.reconcile_meilisearch
-    ```
-- **Semantic Embeddings (`product_embeddings`):**
-  - `backend/app/services/embedding_service.py` builds canonical product text (`prepare_product_text`), hashes it with SHA-256 (`compute_content_hash`), and generates 768-d vectors via Ollama `nomic-embed-text:latest` (`http://host.docker.internal:11434` inside Docker).
-- **PDP & Trend AI Services:**
-  - `app/services/pdp_ai_service.py`: Grounded product Q&A (*"Ask AI About This Product"*) and side-by-side AI product comparison (*"Compare with Similar"*) using Groq with Ollama fallback.
-  - `app/services/trend_ai_service.py` & `app/services/trending_engine_service.py`: Market-level trend intelligence and `trending_now_cache` generation.
-
----
-
-## 13. Product Enrichment Engine (Phases 1–3)
-
-MarketHub includes a three-phase AI catalog enrichment pipeline backed by `product_enrichment_drafts` (Alembic `0028_product_enrichment_drafts`):
-
-1. **Phase 1 — Triage, Research, Generation & Validation:**
-   - `product_classification_service.py` classifies products into `CATALOG_BASED_AI`, `EXTERNAL_RESEARCH`, or `MANUAL_REVIEW` (quarantined inactive/suspended items).
-   - `product_enrichment_validator.py` runs 9 factual grounding checks (`PASSED`, `WARNING`, `FAILED`) to block hallucinations and unsupported claims.
-2. **Phase 2 — Batch Staging (`app/services/enrich_catalog_batch.py`):**
-   - Stages drafts into `product_enrichment_drafts` without modifying live `products`.
-   - Supports `--batch-size`, `--limit`, `--category-id`, `--dry-run`, `--throttle`, and `--no-resume`.
-3. **Phase 3 — Controlled Publishing & Rollback (`backend/cli/publish_enrichment_drafts.py`):**
-   - Auto-publishes **only** `PENDING_REVIEW` + `PASSED` drafts (`CATALOG_BASED_AI` and `EXTERNAL_RESEARCH`).
-   - Hard-blocks `FAILED` and `MANUAL_REVIEW` drafts and skips `WARNING` drafts.
-   - Updates `products.description` and merges non-conflicting technical `specifications` (filtering out commerce/metadata keys) per product; never modifies `price`, `stock_quantity`, `is_active`, or `moderation_status`.
-   - Marks published drafts `APPROVED`, enqueues `SYNC_PRODUCT` in `search_sync_outbox`, and refreshes `product_embeddings` when `content_hash` changes.
-   ```bash
-   docker compose exec backend python -m cli.publish_enrichment_drafts --dry-run
-   docker compose exec backend python -m cli.publish_enrichment_drafts --batch-size 100
-   docker compose exec backend python -m cli.publish_enrichment_drafts --rollback --limit 50
-   ```
-
----
-
-## 14. Background Workers & Integrations
-
-- **Embedded Workers (started in `backend/app/main.py` unless `TESTING` / `pytest` is active):**
-  - `EmbeddedSearchSyncWorkerThread` (`ENABLE_EMBEDDED_SEARCH_WORKER=true`): Polls `search_sync_outbox` every `1.0s` (`batch_size=20`) using `FOR UPDATE SKIP LOCKED`.
-  - `EmbeddedHomepageRankingWorkerThread` (`ENABLE_EMBEDDED_RANKING_WORKER=true`): Refreshes `homepage_rankings_cache` periodically (`app/workers/ranking_worker.py`).
-- **Email Delivery:** Brevo SMTP (`aiosmtplib`) via `backend/app/integrations/notifications.py` and `backend/app/integrations/email_templates.py` with graceful fallback and retry tracking.
-
----
-
-## 15. Testing & Quality Assurance
-
-### Frontend Checks
-```bash
-cd frontend
-npm run lint
-npm run build
-```
-
-### Backend Lint & Automated Test Suite (`backend/pyproject.toml`)
-```bash
-# Run Ruff lint & tests locally from backend/
-cd backend
-ruff check app tests
-ruff check .
-ruff format --check app tests
-pytest -v
-
-# Run inside Docker
-docker compose exec backend pytest -v
-
-# Targeted Phase 2 & Phase 3 enrichment + publishing suite
-docker compose exec backend pytest tests/test_phase3_enrichment_publisher.py tests/test_phase2_enrichment_suite.py tests/test_product_enrichment.py -q
-```
-
-### Continuous Integration (GitHub Actions)
-- **[.github/workflows/backend-ci.yml](.github/workflows/backend-ci.yml):** Runs Ruff lint (`ruff check app tests`), FastAPI app import & pytest collection, and core unit tests on push/PR to `main` and `develop`.
-- **[.github/workflows/frontend-ci.yml](.github/workflows/frontend-ci.yml):** Runs ESLint (`npm run lint`), TypeScript check (`tsc -b`), and Vite production build (`npm run build`).
-
----
-
-## 16. Seller Console Design System
-
-Design tokens for the Seller Console UI:
-- **Colors:** Primary Slate Navy `#0F172A`, Secondary Royal Blue `#3B82F6`, Success Emerald `#10B981`, Warning Amber `#F59E0B`, Danger Crimson `#EF4444`, Canvas `#F8FAFC`, Card Surface `#FFFFFF` with `1px solid #E2E8F0`.
-- **Typography:** `Inter` (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`), tabular numerals (`font-feature-settings: 'tnum' 1, 'cv05' 1`) for financial/inventory tables, INR `₹` formatting, and uppercase `0.04em`-tracked table captions.
-- **Radii & Elevation:** Cards/modals `12px` (`0.75rem`), inputs/buttons `8px` (`0.5rem`), status pills `9999px`, with 3-tier slate elevation shadows.
+- **License:** Distributed under the **MIT License**. See [LICENSE](LICENSE) for full text.
+- **Issues & Bug Reports:** Report issues via [GitHub Issues](https://github.com/Aryxn-Gupta/MarketHub/issues).
+- **Contributing:**
+  1. Fork the repository and create a feature branch from `main`.
+  2. Follow the setup instructions in [Section H](#h-installation-and-local-setup).
+  3. Run `ruff check .` and `pytest` (backend) and `npm run lint`, `npm test`, and `npm run build` (frontend) before opening a pull request.
