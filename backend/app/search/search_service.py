@@ -819,6 +819,9 @@ class PostgresqlRetriever:
                 )
             )
 
+        from app.core.observability import record_search_fallback
+
+        record_search_fallback()
         return SearchProductsResponse(
             total=total,
             page=page,

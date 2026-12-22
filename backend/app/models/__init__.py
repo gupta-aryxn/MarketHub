@@ -18,6 +18,9 @@ from app.models.demand_telemetry import (
 from app.models.homepage import (
     HomepageRankingsCache,
 )
+from app.models.newsletter import (
+    NewsletterSubscriber,
+)
 from app.models.order import (
     IdempotencyKey,
     Order,
@@ -54,6 +57,7 @@ from app.models.trending import (
 )
 from app.models.user import (
     PasswordResetToken,
+    RefreshToken,
     RevokedToken,
     SellerApplication,
     User,
@@ -71,6 +75,7 @@ __all__ = [
     "User",
     "SellerApplication",
     "RevokedToken",
+    "RefreshToken",
     "PasswordResetToken",
     "VerificationCode",
     "UserAddress",
@@ -97,6 +102,7 @@ __all__ = [
     "Wishlist",
     "WishlistItem",
     "HomepageRankingsCache",
+    "NewsletterSubscriber",
     "SupportQuery",
     "SupportQueryReply",
     "AdminAuditLog",

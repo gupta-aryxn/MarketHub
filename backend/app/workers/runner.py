@@ -167,6 +167,9 @@ def main() -> None:
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    from app.core.observability import setup_observability
+
+    setup_observability(engine=engine, service_name="markethub-worker")
     runner = WorkerRunner()
     runner.run_forever(install_signal_handlers=True)
 

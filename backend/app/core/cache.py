@@ -17,6 +17,7 @@ from collections import defaultdict
 from typing import Any
 
 from app.core.config import CACHE_DEFAULT_TTL_SECONDS, REDIS_URL
+from app.core.observability import record_cache_op
 
 logger = logging.getLogger("markethub.cache")
 
@@ -109,9 +110,12 @@ def cache_get_json(key: str) -> Any | None:
     try:
         raw = client.get(key)
         if raw is None:
+            record_cache_op("miss")
             return None
+        record_cache_op("hit")
         return json.loads(raw)
     except Exception as exc:
+        record_cache_op("error")
         _log_redis_warning(f"get({key})", exc)
         return None
 

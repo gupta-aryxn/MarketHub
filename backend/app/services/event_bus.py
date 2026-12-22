@@ -21,6 +21,7 @@ from app.core.cache import (
     subscribe_in_process,
     unsubscribe_in_process,
 )
+from app.core.observability import dec_sse_connections, inc_sse_connections
 
 logger = logging.getLogger("markethub.event_bus")
 
@@ -149,6 +150,7 @@ async def stream_channel_events(
 
     seen_ids: set[str] = set()
     sent_count = 0
+    inc_sse_connections()
     try:
         while True:
             if await request.is_disconnected():
@@ -175,6 +177,7 @@ async def stream_channel_events(
                     break
                 yield ": ping\n\n"
     finally:
+        dec_sse_connections()
         redis_stop.set()
         unsubscribe_in_process(channel, subscriber)
         if redis_thread is not None and redis_thread.is_alive():

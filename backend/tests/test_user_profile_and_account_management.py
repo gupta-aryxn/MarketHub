@@ -37,7 +37,7 @@ from app.models.cart import Cart, CartItem  # noqa: E402
 from app.models.order import Order, OrderItem, ReturnRequest  # noqa: E402
 from app.models.product import Category, Product, ProductVariant  # noqa: E402
 from app.models.seller import SellerAuditLog  # noqa: E402
-from app.models.user import RevokedToken, SellerApplication, User, UserAddress, VerificationCode  # noqa: E402
+from app.models.user import RefreshToken, RevokedToken, SellerApplication, User, UserAddress, VerificationCode  # noqa: E402
 from app.models.wishlist import Wishlist, WishlistItem  # noqa: E402
 
 PASSWORD = "SecurePassword123!"
@@ -55,6 +55,7 @@ def db():
         engine,
         tables=[
             User.__table__,
+            RefreshToken.__table__,
             SellerApplication.__table__,
             UserAddress.__table__,
             VerificationCode.__table__,

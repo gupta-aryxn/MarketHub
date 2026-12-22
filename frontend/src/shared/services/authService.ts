@@ -142,6 +142,7 @@ async function sendAuthRequest(url: string, body: object): Promise<AuthResponse>
   try {
     response = await fetch(url, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
@@ -238,6 +239,75 @@ export function signup(payload: UserCreatePayload): Promise<AuthResponse> {
  * Ensures simultaneous callers with the same token share one network request
  * without caching stale user data indefinitely.
  */
+let inFlightRefreshPromise: Promise<string | null> | null = null
+
+/**
+ * Single-flight refresh token rotation call using HttpOnly refresh cookie.
+ * Concurrent callers share the same in-flight POST /api/auth/refresh request.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise
+  }
+
+  inFlightRefreshPromise = (async (): Promise<string | null> => {
+    try {
+      const response = await fetch(AUTH_ENDPOINTS.REFRESH, {
+        method: 'POST',
+        credentials: 'include',
+      })
+      if (!response.ok) {
+        return null
+      }
+      const data = (await response.json().catch(() => null)) as { access_token?: string } | null
+      if (data?.access_token) {
+        saveToken(data.access_token)
+        return data.access_token
+      }
+      return null
+    } catch {
+      return null
+    } finally {
+      inFlightRefreshPromise = null
+    }
+  })()
+
+  return inFlightRefreshPromise
+}
+
+/**
+ * Authenticated fetch wrapper that performs at most one silent refresh + retry on 401.
+ */
+export async function authorizedFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {}
+): Promise<Response> {
+  const token = getToken()
+  const headers = new Headers(init.headers)
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const response = await fetch(input, { ...init, headers })
+  const urlStr = typeof input === 'string' ? input : input.toString()
+  const isAuthEndpoint =
+    urlStr.includes('/api/auth/login') ||
+    urlStr.includes('/api/auth/signup') ||
+    urlStr.includes('/api/auth/refresh')
+
+  if (response.status === 401 && !isAuthEndpoint) {
+    const newToken = await refreshAccessToken()
+    if (newToken) {
+      const retryHeaders = new Headers(init.headers)
+      retryHeaders.set('Authorization', `Bearer ${newToken}`)
+      return fetch(input, { ...init, headers: retryHeaders })
+    }
+    handleSessionExpired('Your session has expired. Please sign in again.')
+  }
+
+  return response
+}
+
 let inFlightUserRequest: {
   token: string
   promise: Promise<AuthUser>
@@ -265,9 +335,7 @@ export async function getCurrentUser(): Promise<AuthUser> {
     let response: Response
 
     try {
-      response = await fetch(AUTH_ENDPOINTS.ME, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      response = await authorizedFetch(AUTH_ENDPOINTS.ME)
     } catch {
       throw new AuthError('Could not connect to authentication server.', undefined, true)
     }
@@ -289,7 +357,7 @@ export async function getCurrentUser(): Promise<AuthUser> {
 
     // Safety guard: Ensure the token has not changed or been cleared while this request was in flight
     const activeToken = getToken()
-    if (activeToken !== token) {
+    if (!activeToken) {
       throw new AuthError('Authentication session changed while verifying credentials.', 401)
     }
 
@@ -324,6 +392,7 @@ export async function logout(): Promise<void> {
     try {
       await fetch(AUTH_ENDPOINTS.LOGOUT, {
         method: 'POST',
+        credentials: 'include',
         headers: { Authorization: `Bearer ${token}` },
       })
     } catch {

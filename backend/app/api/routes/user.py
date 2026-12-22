@@ -13,7 +13,12 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from app.core.dependencies import get_current_user, get_db, rate_limit_auth, security
-from app.core.security import hash_password, revoke_token, verify_password
+from app.core.security import (
+    hash_password,
+    revoke_all_user_refresh_tokens,
+    revoke_token,
+    verify_password,
+)
 from app.integrations.notifications import send_verification_code_notification
 from app.models.cart import CartItem
 from app.models.order import Order, OrderItem, ReturnRequest
@@ -526,6 +531,7 @@ def change_password(
     now = datetime.now(timezone.utc)
     current_user.hashed_password = hash_password(new_pwd)
     current_user.password_changed_at = now
+    revoke_all_user_refresh_tokens(db, current_user.id, reason="password_changed")
 
     if current_user.role == "SELLER":
         from app.services.seller_service import log_seller_activity
@@ -555,6 +561,7 @@ def logout_all_devices(
     """Terminate and invalidate all active sessions/tokens across all browsers and devices."""
     now = datetime.now(timezone.utc)
     current_user.tokens_revoked_at = now
+    revoke_all_user_refresh_tokens(db, current_user.id, reason="logout_all")
     db.commit()
 
     # Also blacklist the current access token
@@ -798,6 +805,7 @@ def delete_user_account(
     current_user.google_sub = None
     current_user.hashed_password = None
     current_user.tokens_revoked_at = now
+    revoke_all_user_refresh_tokens(db, current_user.id, reason="account_deleted")
 
     # 5. Remove personal delivery addresses
     db.query(UserAddress).filter(UserAddress.user_id == current_user.id).delete()

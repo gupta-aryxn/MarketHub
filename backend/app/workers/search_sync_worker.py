@@ -40,6 +40,7 @@ from sqlalchemy import or_  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.config import SEARCH_SYNC_MAX_RETRIES  # noqa: E402
+from app.core.observability import record_outbox_event, set_outbox_gauges  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models import Product, SearchSyncOutbox  # noqa: E402
 from app.search.meilisearch_client import (  # noqa: E402
@@ -291,6 +292,7 @@ class SearchSyncWorker:
             job.updated_at = datetime.now(timezone.utc)
             job.last_error = None
             db.commit()
+            record_outbox_event("processed")
             logger.info("Outbox job %s (#%d) SUCCEEDED.", job.job_id, job.id)
             return True
 
@@ -314,6 +316,7 @@ class SearchSyncWorker:
             job.status = "DEAD"
             job.failed_at = now_ts
             job.completed_at = now_ts
+            record_outbox_event("dead")
             logger.error(
                 "Outbox job %s (#%d) reached max retries (%d). Moved to DEAD: %s",
                 job.job_id,
@@ -326,6 +329,7 @@ class SearchSyncWorker:
             job.next_retry_at = datetime.now(timezone.utc) + timedelta(seconds=backoff)
             job.status = "PENDING"
             job.locked_at = None
+            record_outbox_event("retried")
             logger.warning(
                 "Outbox job %s (#%d) failed (attempt %d/%d). Retrying in %ds: %s",
                 job.job_id,
@@ -456,6 +460,7 @@ class SearchSyncWorker:
             )
             stats = {st: cnt for st, cnt in status_counts}
             total = sum(stats.values())
+            set_outbox_gauges(stats.get("PENDING", 0), stats.get("DEAD", 0))
 
             oldest_pending = (
                 db.query(SearchSyncOutbox.created_at)

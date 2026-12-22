@@ -12,6 +12,7 @@ from app.api.routes import (
     deals,
     events,
     homepage,
+    newsletter,
     orders,
     products,
     search,
@@ -47,4 +48,5 @@ api_router.include_router(support.router, tags=["Support"])
 api_router.include_router(webhooks.router, tags=["Webhooks"])
 api_router.include_router(telemetry.router, tags=["Telemetry"])
 api_router.include_router(events.router, tags=["Events"])
+api_router.include_router(newsletter.router, tags=["Newsletter"])
 

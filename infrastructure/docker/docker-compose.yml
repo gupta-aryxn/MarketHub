@@ -78,6 +78,22 @@ services:
       - markethub-network
 
   # ----------------------------------------------------------------------------
+  # 2c. Mailpit (Local Development Email Testing UI: http://localhost:8025)
+  # ----------------------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: markethub-mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - markethub-network
+
+  # ----------------------------------------------------------------------------
   # 3. FastAPI Backend (Python 3.13)
   # ----------------------------------------------------------------------------
   backend:
@@ -102,6 +118,10 @@ services:
       MEILI_INDEX: ${MEILI_INDEX:-products}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       REDIS_ENABLED: "${REDIS_ENABLED:-true}"
+      METRICS_ENABLED: "${METRICS_ENABLED:-true}"
+      OTEL_ENABLED: "${OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+      OTEL_SERVICE_NAME: markethub-backend
       ENABLE_MEILISEARCH_AUTO_INIT: "true"
       ENABLE_SEMANTIC_SEARCH: "true"
       EMBEDDING_PROVIDER: ollama
@@ -123,6 +143,12 @@ services:
       BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
       BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
       BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-noreply@markethub.com}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-mailpit}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-noreply@markethub.com}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     command: [ "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload" ]
@@ -178,6 +204,9 @@ services:
       EMBEDDED_WORKERS_ENABLED: "false"
       RUN_MIGRATIONS_ON_START: "false"
       WORKER_HEARTBEAT_FILE: /tmp/markethub_worker_heartbeat
+      OTEL_ENABLED: "${OTEL_ENABLED:-true}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318/v1/traces}
+      OTEL_SERVICE_NAME: markethub-worker
     extra_hosts:
       - "host.docker.internal:host-gateway"
     command: ["python", "-m", "app.workers.runner"]
@@ -224,6 +253,53 @@ services:
     networks:
       - markethub-network
 
+  # ----------------------------------------------------------------------------
+  # 5. Local Observability Stack (Prometheus + Grafana + Jaeger)
+  # ----------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: markethub-prometheus
+    restart: unless-stopped
+    volumes:
+      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    networks:
+      - markethub-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: markethub-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    networks:
+      - markethub-network
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: markethub-jaeger
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"
+      - "${JAEGER_OTLP_HTTP_PORT:-4318}:4318"
+    networks:
+      - markethub-network
+
 networks:
   markethub-network:
     name: markethub-network
@@ -238,3 +314,7 @@ volumes:
     name: markethub_redis_data
   uploads_data:
     name: markethub_uploads_data
+  prometheus_data:
+    name: markethub_prometheus_data
+  grafana_data:
+    name: markethub_grafana_data

@@ -251,6 +251,12 @@ def shutdown_redis_pool():
 
 app.include_router(api_router)
 
+from app.core.observability import setup_metrics, setup_observability  # noqa: E402
+from app.db.session import engine as _db_engine  # noqa: E402
+
+setup_metrics(app)
+setup_observability(app=app, engine=_db_engine, service_name="markethub-backend")
+
 
 # -----------------------------------------------------------------------------
 # Backward-Compatible Re-Exports for Legacy Tests and Direct Invocations

@@ -1762,3 +1762,30 @@ async def send_verification_code_notification_async(
         db=db,
     )
     return success, msg
+
+
+
+def send_newsletter_confirmation_email(
+    recipient_email: str,
+    confirm_url: str,
+    unsubscribe_url: str,
+) -> tuple[bool, str]:
+    """Send double opt-in confirmation email with unsubscribe link."""
+    subject = "Confirm your MarketHub Newsletter subscription"
+    html_content = (
+        "<div style='font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;'>"
+        "<h2 style='margin-bottom:12px;'>Confirm your MarketHub subscription</h2>"
+        "<p style='color:#444;line-height:1.5;'>Thanks for signing up for MarketHub updates and curated deals. "
+        "Click the button below to confirm your email address:</p>"
+        f"<p style='margin:24px 0;'><a href='{confirm_url}' "
+        "style='background:#16a34a;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;'>"
+        "Confirm Subscription</a></p>"
+        "<p style='color:#666;font-size:12px;'>This link expires in 24 hours. "
+        f"If you didn't request this, you can safely ignore this email or <a href='{unsubscribe_url}'>unsubscribe</a>.</p>"
+        "</div>"
+    )
+    text_content = (
+        f"Confirm your MarketHub newsletter subscription: {confirm_url}\n\n"
+        f"To unsubscribe at any time: {unsubscribe_url}\n"
+    )
+    return send_email(recipient_email, subject, html_content, text_content)

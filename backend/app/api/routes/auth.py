@@ -6,7 +6,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from starlette.requests import Request
 from app.core.config import (
     RATE_LIMIT_LOGIN,
     RATE_LIMIT_SIGNUP,
+    REFRESH_COOKIE_NAME,
 )
 from app.core.dependencies import (
     get_current_user,
@@ -23,10 +24,16 @@ from app.core.dependencies import (
     security,
 )
 from app.core.security import (
+    clear_refresh_cookie,
+    compute_token_hash,
     create_access_token,
     decode_access_token,
     hash_password,
+    issue_refresh_token,
+    revoke_all_user_refresh_tokens,
+    revoke_refresh_family,
     revoke_token,
+    set_refresh_cookie,
     verify_password,
 )
 from app.db.session import get_db
@@ -36,6 +43,7 @@ from app.integrations.notifications import (
 )
 from app.models import (
     PasswordResetToken,
+    RefreshToken,
     SellerApplication,
     User,
 )
@@ -69,6 +77,7 @@ router = APIRouter()
 @rate_limit_auth(RATE_LIMIT_SIGNUP)
 def signup(
     request: Request = None,
+    response: Response = None,
     user_data: UserCreate = None,
     background_tasks: BackgroundTasks = None,
     db: Session = Depends(get_db),
@@ -100,6 +109,12 @@ def signup(
         background_tasks.add_task(send_welcome_notification, user_name_snapshot, user_email_snapshot)
 
     token = create_access_token(new_user.id)
+    ua = request.headers.get("user-agent") if request else None
+    ip = request.client.host if request and request.client else None
+    raw_refresh, _ = issue_refresh_token(db, new_user.id, user_agent=ua, ip_address=ip)
+    db.commit()
+    if response is not None:
+        set_refresh_cookie(response, raw_refresh)
 
     return {
         "access_token": token,
@@ -113,6 +128,7 @@ def signup(
 @rate_limit_auth(RATE_LIMIT_LOGIN)
 def login(
     request: Request = None,
+    response: Response = None,
     user_data: UserLogin = None,
     context: str | None = Query(None, description="Authentication entry point: 'home' or 'seller'"),
     db: Session = Depends(get_db),
@@ -205,6 +221,13 @@ def login(
         )
         db.commit()
 
+    ua = request.headers.get("user-agent") if request else None
+    ip = request.client.host if request and request.client else None
+    raw_refresh, _ = issue_refresh_token(db, user.id, user_agent=ua, ip_address=ip)
+    db.commit()
+    if response is not None:
+        set_refresh_cookie(response, raw_refresh)
+
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -236,6 +259,7 @@ def login(
 @rate_limit_auth(RATE_LIMIT_LOGIN)
 def google_auth(
     request: Request = None,
+    response: Response = None,
     auth_data: GoogleAuthRequest = None,
     context: str | None = Query(None, description="Authentication entry point: 'home' or 'seller'"),
     background_tasks: BackgroundTasks = None,
@@ -422,6 +446,13 @@ def google_auth(
         )
         db.commit()
 
+    ua = request.headers.get("user-agent") if request else None
+    ip = request.client.host if request and request.client else None
+    raw_refresh, _ = issue_refresh_token(db, user.id, user_agent=ua, ip_address=ip)
+    db.commit()
+    if response is not None:
+        set_refresh_cookie(response, raw_refresh)
+
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -487,9 +518,114 @@ def get_me(
     }
 
 
+@router.post("/api/auth/refresh")
+def refresh_access_token(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Rotate HttpOnly refresh token with reuse detection and issue a fresh short-lived access token."""
+    raw_token = (request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token cookie is missing.",
+        )
+
+    token_hash = compute_token_hash(raw_token)
+    token_row = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.token_hash == token_hash)
+        .with_for_update()
+        .first()
+    )
+    if not token_row:
+        clear_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token.",
+        )
+
+    # Reuse Detection: presenting an already-revoked token revokes the entire session family
+    if token_row.revoked_at is not None:
+        revoke_refresh_family(db, token_row.family_id, reason="reuse_detected")
+        db.commit()
+        clear_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected. Please sign in again.",
+        )
+
+    now = datetime.now(timezone.utc)
+    exp = token_row.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp <= now:
+        token_row.revoked_at = now
+        token_row.revoked_reason = "expired"
+        db.commit()
+        clear_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has expired. Please sign in again.",
+        )
+
+    user = db.query(User).filter(User.id == token_row.user_id).first()
+    if (
+        not user
+        or getattr(user, "deleted_at", None) is not None
+        or getattr(user, "account_status", "ACTIVE") != "ACTIVE"
+    ):
+        revoke_refresh_family(db, token_row.family_id, reason="user_inactive")
+        db.commit()
+        clear_refresh_cookie(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive.",
+        )
+
+    created_at = token_row.created_at or now
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    for cutoff in (getattr(user, "password_changed_at", None), getattr(user, "tokens_revoked_at", None)):
+        if cutoff is not None:
+            c_dt = cutoff if cutoff.tzinfo is not None else cutoff.replace(tzinfo=timezone.utc)
+            if created_at <= c_dt:
+                revoke_refresh_family(db, token_row.family_id, reason="session_invalidated")
+                db.commit()
+                clear_refresh_cookie(response)
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Session invalidated. Please sign in again.",
+                )
+
+    # Atomic Rotation
+    token_row.revoked_at = now
+    token_row.revoked_reason = "rotated"
+    ua = request.headers.get("user-agent")
+    ip = request.client.host if request.client else None
+    new_raw, new_row = issue_refresh_token(
+        db,
+        user.id,
+        family_id=token_row.family_id,
+        parent_id=token_row.id,
+        user_agent=ua,
+        ip_address=ip,
+    )
+    token_row.replaced_by_id = new_row.id
+    db.commit()
+
+    set_refresh_cookie(response, new_raw)
+    return {
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer",
+    }
+
+
 @router.post("/api/auth/logout", response_model=MessageResponse)
 def logout(
     request: Request = None,
+    response: Response = None,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: Session = Depends(get_db),
 ):
@@ -516,6 +652,19 @@ def logout(
         except Exception:
             pass
         revoke_token(credentials.credentials, db=db)
+    if request is not None:
+        raw_refresh = (request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
+        if raw_refresh:
+            row = (
+                db.query(RefreshToken)
+                .filter(RefreshToken.token_hash == compute_token_hash(raw_refresh))
+                .first()
+            )
+            if row:
+                revoke_refresh_family(db, row.family_id, reason="logout")
+                db.commit()
+    if response is not None:
+        clear_refresh_cookie(response)
     return {"message": "Successfully logged out"}
 
 
@@ -712,6 +861,7 @@ def confirm_password_reset(
     user.hashed_password = hash_password(confirm_data.new_password)
     user.password_changed_at = now
     token_record.used_at = now
+    revoke_all_user_refresh_tokens(db, user.id, reason="password_reset")
     db.commit()
 
     return {"message": "Password has been successfully reset. You can now log in with your new password."}

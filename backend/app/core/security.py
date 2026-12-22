@@ -1,17 +1,27 @@
 """Security utilities for password hashing and JWT access tokens."""
 
 import hashlib
+import secrets
 import uuid
 import warnings
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import jwt
+from fastapi import Response
 from pwdlib import PasswordHash
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, JWT_SECRET_KEY
+from app.core.config import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    ALGORITHM,
+    COOKIE_SAMESITE,
+    COOKIE_SECURE,
+    JWT_SECRET_KEY,
+    REFRESH_COOKIE_NAME,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+)
 
 _insecure_key_warning = getattr(jwt, "InsecureKeyLengthWarning", None)
 if _insecure_key_warning is not None:
@@ -56,6 +66,81 @@ def create_access_token(user_id: int) -> str:
 def compute_token_hash(token: str) -> str:
     """Compute SHA-256 digest of token string to avoid storing raw bearer tokens."""
     return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def issue_refresh_token(
+    db: Session,
+    user_id: int,
+    *,
+    family_id: Optional[str] = None,
+    parent_id: Optional[int] = None,
+    user_agent: Optional[str] = None,
+    ip_address: Optional[str] = None,
+):
+    """Create and persist a hashed opaque refresh token in the database."""
+    from app.models.user import RefreshToken
+
+    raw_token = secrets.token_urlsafe(48)
+    now = datetime.now(timezone.utc)
+    record = RefreshToken(
+        user_id=user_id,
+        family_id=family_id or str(uuid.uuid4()),
+        token_hash=compute_token_hash(raw_token),
+        parent_id=parent_id,
+        user_agent=user_agent[:255] if user_agent else None,
+        ip_address=ip_address[:64] if ip_address else None,
+        expires_at=now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+    db.add(record)
+    db.flush()
+    return raw_token, record
+
+
+def set_refresh_cookie(response: Response, raw_token: str) -> None:
+    """Attach HttpOnly refresh token cookie scoped to /api/auth."""
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=raw_token,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path="/api/auth",
+        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+    )
+
+
+def clear_refresh_cookie(response: Response) -> None:
+    """Clear the HttpOnly refresh token cookie."""
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/api/auth",
+        samesite=COOKIE_SAMESITE,
+        secure=COOKIE_SECURE,
+    )
+
+
+def revoke_refresh_family(db: Session, family_id: str, reason: str = "revoked") -> int:
+    """Revoke all active refresh tokens in a session family."""
+    from app.models.user import RefreshToken
+
+    now = datetime.now(timezone.utc)
+    return (
+        db.query(RefreshToken)
+        .filter(RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None))
+        .update({"revoked_at": now, "revoked_reason": reason}, synchronize_session=False)
+    )
+
+
+def revoke_all_user_refresh_tokens(db: Session, user_id: int, reason: str = "user_revoked") -> int:
+    """Revoke all active refresh tokens belonging to a user."""
+    from app.models.user import RefreshToken
+
+    now = datetime.now(timezone.utc)
+    return (
+        db.query(RefreshToken)
+        .filter(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .update({"revoked_at": now, "revoked_reason": reason}, synchronize_session=False)
+    )
 
 
 def revoke_token(token: str, db: Optional[Session] = None) -> None:

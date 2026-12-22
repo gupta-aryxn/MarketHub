@@ -17,7 +17,7 @@ if str(backend_dir) not in sys.path:
 from app.core.auth import hash_password  # noqa: E402
 from app.db.session import Base, get_db  # noqa: E402
 from app.main import app, login  # noqa: E402
-from app.models import AdminAuditLog, SellerApplication, User  # noqa: E402
+from app.models import AdminAuditLog, RefreshToken, SellerApplication, User  # noqa: E402
 from app.schemas import UserLogin  # noqa: E402
 
 PASSWORD = "SecurePassword123!"
@@ -58,7 +58,7 @@ def db():
     )
     Base.metadata.create_all(
         engine,
-        tables=[User.__table__, SellerApplication.__table__, AdminAuditLog.__table__],
+        tables=[User.__table__, RefreshToken.__table__, SellerApplication.__table__, AdminAuditLog.__table__],
     )
     session_factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = session_factory()

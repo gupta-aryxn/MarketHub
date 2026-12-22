@@ -18,7 +18,11 @@ if not DATABASE_URL:
 # Security & JWT
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
+REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "14"))
+REFRESH_COOKIE_NAME = os.getenv("REFRESH_COOKIE_NAME", "markethub_refresh_token")
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in ("true", "1", "yes")
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax")
 
 # Business Policies
 SELLER_REAPPLICATION_COOLDOWN_DAYS = int(os.getenv("SELLER_REAPPLICATION_COOLDOWN_DAYS", "30"))
@@ -87,11 +91,17 @@ REDIS_ENABLED = (
 )
 CACHE_DEFAULT_TTL_SECONDS = int(os.getenv("CACHE_DEFAULT_TTL_SECONDS", "60"))
 
-# Meilisearch
+# Search
 MEILI_HOST = os.getenv("MEILI_HOST", "http://localhost:7700")
 MEILI_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")
 MEILI_INDEX = os.getenv("MEILI_INDEX", "products")
 SEARCH_SYNC_MAX_RETRIES = int(os.getenv("SEARCH_SYNC_MAX_RETRIES", "5"))
+
+# Observability (Prometheus & OpenTelemetry)
+METRICS_ENABLED = os.getenv("METRICS_ENABLED", "true").lower() in ("true", "1", "yes") and not bool(os.getenv("TESTING"))
+OTEL_ENABLED = os.getenv("OTEL_ENABLED", "false").lower() in ("true", "1", "yes") and not bool(os.getenv("TESTING"))
+OTEL_EXPORTER_OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4318/v1/traces")
+OTEL_SERVICE_NAME = os.getenv("OTEL_SERVICE_NAME", "markethub-backend")
 ENABLE_MEILISEARCH_AUTO_INIT = os.getenv("ENABLE_MEILISEARCH_AUTO_INIT", "true").lower() in ("true", "1", "yes")
 
 # Semantic Search & Embeddings

@@ -48,6 +48,7 @@ export const AUTH_ENDPOINTS = {
   LOGIN: `${API_BASE_URL}/api/auth/login`,
   GOOGLE: `${API_BASE_URL}/api/auth/google`,
   ME: `${API_BASE_URL}/api/auth/me`,
+  REFRESH: `${API_BASE_URL}/api/auth/refresh`,
   LOGOUT: `${API_BASE_URL}/api/auth/logout`,
 } as const
 
