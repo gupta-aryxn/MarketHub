@@ -121,14 +121,20 @@ _ranking_worker_instance = None
 _ranking_worker_thread = None
 
 
+def _are_embedded_workers_enabled() -> bool:
+    """Return True only when embedded workers are enabled and not running under pytest/TESTING."""
+    if os.getenv("TESTING") or "pytest" in sys.modules:
+        return False
+    return os.getenv("EMBEDDED_WORKERS_ENABLED", "true").lower() in ("true", "1", "yes")
+
+
 @app.on_event("startup")
 def startup_search_sync_worker():
     """Start embedded search sync outbox worker if enabled (default: true)."""
     global _worker_instance, _worker_thread
     if (
-        os.getenv("ENABLE_EMBEDDED_SEARCH_WORKER", "true").lower() in ("true", "1", "yes")
-        and not os.getenv("TESTING")
-        and "pytest" not in sys.modules
+        _are_embedded_workers_enabled()
+        and os.getenv("ENABLE_EMBEDDED_SEARCH_WORKER", "true").lower() in ("true", "1", "yes")
     ):
         try:
             from app.workers.search_sync_worker import SearchSyncWorker
@@ -187,9 +193,8 @@ def startup_homepage_ranking_worker():
     """Start embedded periodic homepage ranking refresh worker if enabled (default: true)."""
     global _ranking_worker_instance, _ranking_worker_thread
     if (
-        os.getenv("ENABLE_EMBEDDED_RANKING_WORKER", "true").lower() in ("true", "1", "yes")
-        and not os.getenv("TESTING")
-        and "pytest" not in sys.modules
+        _are_embedded_workers_enabled()
+        and os.getenv("ENABLE_EMBEDDED_RANKING_WORKER", "true").lower() in ("true", "1", "yes")
     ):
         try:
             from app.workers.ranking_worker import HomepageRankingWorker

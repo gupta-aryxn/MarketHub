@@ -74,6 +74,10 @@ BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "MarketHub")
 # Google OAuth Configuration
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 
+# Background Workers
+EMBEDDED_WORKERS_ENABLED = os.getenv("EMBEDDED_WORKERS_ENABLED", "true").lower() in ("true", "1", "yes")
+WORKER_HEARTBEAT_FILE = os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/markethub_worker_heartbeat")
+
 # Meilisearch
 MEILI_HOST = os.getenv("MEILI_HOST", "http://localhost:7700")
 MEILI_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")

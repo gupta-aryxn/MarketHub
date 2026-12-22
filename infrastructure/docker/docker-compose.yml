@@ -92,8 +92,9 @@ services:
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 60
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:80,http://127.0.0.1:80
-      ENABLE_EMBEDDED_SEARCH_WORKER: "true"
-      ENABLE_EMBEDDED_RANKING_WORKER: "true"
+      EMBEDDED_WORKERS_ENABLED: "false"
+      ENABLE_EMBEDDED_SEARCH_WORKER: "false"
+      ENABLE_EMBEDDED_RANKING_WORKER: "false"
       RUN_MIGRATIONS_ON_START: "${RUN_MIGRATIONS_ON_START:-true}"
       BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
       BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
@@ -108,6 +109,55 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - markethub-network
+
+  # ----------------------------------------------------------------------------
+  # 3b. Dedicated Background Worker Service (Search Sync + Ranking + Cleanup)
+  # ----------------------------------------------------------------------------
+  worker:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    container_name: markethub-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    env_file:
+      - ../../backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-markethub}
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-markethub_dev_secret_123456}
+      MEILI_INDEX: ${MEILI_INDEX:-products}
+      ENABLE_SEMANTIC_SEARCH: "true"
+      EMBEDDING_PROVIDER: ollama
+      EMBEDDING_MODEL: nomic-embed-text:latest
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen3:4b
+      LLM_MAIN_PROVIDER: ${LLM_MAIN_PROVIDER:-groq}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-development_jwt_secret_key_minimum_32_characters_long_markethub}
+      SECRET_KEY: ${SECRET_KEY:-development_jwt_secret_key_minimum_32_characters_long_markethub}
+      EMBEDDED_WORKERS_ENABLED: "false"
+      RUN_MIGRATIONS_ON_START: "false"
+      WORKER_HEARTBEAT_FILE: /tmp/markethub_worker_heartbeat
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python", "-m", "app.workers.runner"]
+    volumes:
+      - ../../backend:/app
+      - uploads_data:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import os, time; p='/tmp/markethub_worker_heartbeat'; assert os.path.exists(p) and (time.time() - os.path.getmtime(p)) < 60\""]
       interval: 15s
       timeout: 5s
       retries: 3
