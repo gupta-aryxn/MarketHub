@@ -52,24 +52,6 @@ services:
       - markethub-network-prod
 
   # ----------------------------------------------------------------------------
-  # 2b. Redis 7 (Private Cache, Rate Limiting & SSE Pub/Sub)
-  # ----------------------------------------------------------------------------
-  redis:
-    image: redis:7-alpine
-    container_name: markethub-redis-prod
-    restart: always
-    volumes:
-      - redis_data_prod:/data
-    healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-    networks:
-      - markethub-network-prod
-
-  # ----------------------------------------------------------------------------
   # 3. FastAPI Backend (Production Worker Architecture)
   # ----------------------------------------------------------------------------
   backend:
@@ -83,8 +65,6 @@ services:
         condition: service_healthy
       meilisearch:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     env_file:
       - ../../backend/.env
     environment:
@@ -92,8 +72,9 @@ services:
       MEILI_HOST: http://meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
       MEILI_INDEX: ${MEILI_INDEX:-products}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      REDIS_ENABLED: "${REDIS_ENABLED:-true}"
+      REDIS_URL: ""
+      REDIS_ENABLED: "false"
+      OTEL_ENABLED: "false"
       ENABLE_MEILISEARCH_AUTO_INIT: "true"
       ENABLE_SEMANTIC_SEARCH: "true"
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
@@ -109,9 +90,9 @@ services:
       ACCESS_TOKEN_EXPIRE_MINUTES: 15
       COOKIE_SECURE: "${COOKIE_SECURE:-true}"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80}
-      EMBEDDED_WORKERS_ENABLED: "${EMBEDDED_WORKERS_ENABLED:-false}"
-      ENABLE_EMBEDDED_SEARCH_WORKER: "${ENABLE_EMBEDDED_SEARCH_WORKER:-false}"
-      ENABLE_EMBEDDED_RANKING_WORKER: "${ENABLE_EMBEDDED_RANKING_WORKER:-false}"
+      EMBEDDED_WORKERS_ENABLED: "${EMBEDDED_WORKERS_ENABLED:-true}"
+      ENABLE_EMBEDDED_SEARCH_WORKER: "${ENABLE_EMBEDDED_SEARCH_WORKER:-true}"
+      ENABLE_EMBEDDED_RANKING_WORKER: "${ENABLE_EMBEDDED_RANKING_WORKER:-true}"
       RUN_MIGRATIONS_ON_START: "${RUN_MIGRATIONS_ON_START:-true}"
       BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
       BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
@@ -125,58 +106,6 @@ services:
       - "8000"
     healthcheck:
       test: [ "CMD-SHELL", "curl -f http://localhost:8000/ || exit 1" ]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
-    networks:
-      - markethub-network-prod
-
-  # ----------------------------------------------------------------------------
-  # 3b. Dedicated Background Worker Service (Production)
-  # ----------------------------------------------------------------------------
-  worker:
-    build:
-      context: ../../backend
-      dockerfile: Dockerfile
-    container_name: markethub-worker-prod
-    restart: always
-    depends_on:
-      postgres:
-        condition: service_healthy
-      meilisearch:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    env_file:
-      - ../../backend/.env
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD_URL_ENCODED:?POSTGRES_PASSWORD_URL_ENCODED is required}@postgres:5432/${POSTGRES_DB:-markethub}
-      MEILI_HOST: http://meilisearch:7700
-      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
-      MEILI_INDEX: ${MEILI_INDEX:-products}
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      REDIS_ENABLED: "${REDIS_ENABLED:-true}"
-      ENABLE_SEMANTIC_SEARCH: "true"
-      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text:latest}
-      OLLAMA_BASE_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
-      LLM_MAIN_PROVIDER: ${LLM_MAIN_PROVIDER:-groq}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}"
-      SECRET_KEY: "${SECRET_KEY:?SECRET_KEY is required}"
-      EMBEDDED_WORKERS_ENABLED: "false"
-      RUN_MIGRATIONS_ON_START: "false"
-      WORKER_HEARTBEAT_FILE: /tmp/markethub_worker_heartbeat
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    command: ["python", "-m", "app.workers.runner"]
-    volumes:
-      - uploads_data_prod:/app/uploads
-    healthcheck:
-      test: ["CMD-SHELL", "python -c \"import os, time; p='/tmp/markethub_worker_heartbeat'; assert os.path.exists(p) and (time.time() - os.path.getmtime(p)) < 60\""]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -222,7 +151,5 @@ volumes:
     name: markethub_postgres_data_prod
   meilisearch_data_prod:
     name: markethub_meilisearch_data_prod
-  redis_data_prod:
-    name: markethub_redis_data_prod
   uploads_data_prod:
     name: markethub_uploads_data_prod
