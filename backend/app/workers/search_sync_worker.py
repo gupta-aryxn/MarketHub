@@ -171,12 +171,12 @@ class SearchSyncWorker:
             .all()
         )
 
-        claimed_ids = []
+        claimed_ids: list[int] = []
         for job in jobs:
             job.status = "PROCESSING"
             job.locked_at = now_utc
             job.updated_at = now_utc
-            claimed_ids.append(job.id)
+            claimed_ids.append(int(job.id))
 
         if claimed_ids:
             db.commit()

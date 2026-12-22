@@ -333,11 +333,17 @@ def test_routes_reject_invalid_state_transitions_without_mutating_db():
         # Verify DB state remained untouched
         verify_db = TestingSessionLocal()
         try:
-            assert verify_db.query(OrderItem).filter(OrderItem.id == delivered_item_id).first().fulfillment_status == "DELIVERED"
-            assert verify_db.query(OrderItem).filter(OrderItem.id == cancelled_item_id).first().fulfillment_status == "CANCELLED"
-            assert verify_db.query(ReturnRequest).filter(ReturnRequest.id == rejected_return_id).first().status == "REJECTED"
-            assert verify_db.query(SellerApplication).filter(SellerApplication.id == app_id).first().status == "APPROVED"
-            assert verify_db.query(RefundRequest).filter(RefundRequest.id == processed_refund_id).first().status == "PROCESSED"
+            db_delivered = verify_db.query(OrderItem).filter(OrderItem.id == delivered_item_id).first()
+            db_cancelled = verify_db.query(OrderItem).filter(OrderItem.id == cancelled_item_id).first()
+            db_return = verify_db.query(ReturnRequest).filter(ReturnRequest.id == rejected_return_id).first()
+            db_app = verify_db.query(SellerApplication).filter(SellerApplication.id == app_id).first()
+            db_refund = verify_db.query(RefundRequest).filter(RefundRequest.id == processed_refund_id).first()
+
+            assert db_delivered is not None and db_delivered.fulfillment_status == "DELIVERED"
+            assert db_cancelled is not None and db_cancelled.fulfillment_status == "CANCELLED"
+            assert db_return is not None and db_return.status == "REJECTED"
+            assert db_app is not None and db_app.status == "APPROVED"
+            assert db_refund is not None and db_refund.status == "PROCESSED"
         finally:
             verify_db.close()
     finally:
