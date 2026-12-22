@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../../../../shared/constants/auth'
-import { getToken } from '../../../../shared/services/authService'
+import { authorizedFetch, getToken } from '../../../../shared/services/authService'
 import { formatPrice } from '../../../../shared/utils/currency'
 import { formatDateTime } from '../../../../shared/utils/date'
 import { updateAdminReturnStatus, updateAdminRefundStatus } from '../../services/adminService'
@@ -57,7 +57,7 @@ function formatDate(value?: string | null): string {
 async function fetchAdminList<T>(path: string): Promise<{ total: number; records: T[] }> {
   const token = getToken()
   if (!token) throw new Error('Administrator session is required.')
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await authorizedFetch(`${API_BASE_URL}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
   })
   const data = await response.json().catch(() => null) as {

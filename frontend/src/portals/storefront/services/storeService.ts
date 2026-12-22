@@ -1,5 +1,5 @@
 import { STORE_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken } from '../../../shared/services/authService'
+import { authorizedFetch, getToken } from '../../../shared/services/authService'
 import type { PublicStoreProfile } from '../types/order'
 
 async function authFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -12,7 +12,7 @@ async function authFetch<T>(url: string, options: RequestInit = {}): Promise<T> 
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(url, { ...options, headers })
+  const res = await authorizedFetch(url, { ...options, headers })
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}))
     const msg = errorData.detail || errorData.message || 'Request failed'

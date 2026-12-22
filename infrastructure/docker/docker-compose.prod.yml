@@ -75,8 +75,11 @@ services:
       REDIS_URL: ""
       REDIS_ENABLED: "false"
       OTEL_ENABLED: "false"
+      ENVIRONMENT: "production"
       ENABLE_MEILISEARCH_AUTO_INIT: "true"
       ENABLE_SEMANTIC_SEARCH: "true"
+      ENABLE_LIVE_SEARCH_LLM: "${ENABLE_LIVE_SEARCH_LLM:-false}"
+      ENABLE_AI_SEARCH_UNDERSTANDING: "${ENABLE_AI_SEARCH_UNDERSTANDING:-false}"
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text:latest}
       OLLAMA_BASE_URL: http://host.docker.internal:11434
@@ -89,7 +92,8 @@ services:
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 15
       COOKIE_SECURE: "${COOKIE_SECURE:-true}"
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS for production}
+      # Keep single uvicorn worker while EMBEDDED_WORKERS_ENABLED=true to avoid duplicate background loops
       EMBEDDED_WORKERS_ENABLED: "${EMBEDDED_WORKERS_ENABLED:-true}"
       ENABLE_EMBEDDED_SEARCH_WORKER: "${ENABLE_EMBEDDED_SEARCH_WORKER:-true}"
       ENABLE_EMBEDDED_RANKING_WORKER: "${ENABLE_EMBEDDED_RANKING_WORKER:-true}"

@@ -1,5 +1,5 @@
 import { ADDRESS_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../shared/services/authService'
 import type { Address, AddressCreatePayload, AddressUpdatePayload } from '../types/order'
 
 async function authFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -12,7 +12,7 @@ async function authFetch<T>(url: string, options: RequestInit = {}): Promise<T> 
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(url, { ...options, headers })
+  const res = await authorizedFetch(url, { ...options, headers })
   if (res.status === 401 && token) {
     handleSessionExpired()
   }

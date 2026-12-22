@@ -51,6 +51,7 @@ os.makedirs(PRODUCT_UPLOAD_DIR, exist_ok=True)
 os.makedirs(RETURN_UPLOAD_DIR, exist_ok=True)
 
 # CORS Origins
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -62,10 +63,18 @@ DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:4173",
     "http://192.168.0.101:5173",
 ]
-_env_cors = os.getenv("CORS_ORIGINS", "")
-_custom_origins = [origin.strip() for origin in _env_cors.split(",") if origin.strip()]
-CORS_ORIGINS = list(dict.fromkeys(DEFAULT_CORS_ORIGINS + _custom_origins))
-CORS_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+DEFAULT_CORS_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$"
+
+
+def get_cors_settings(environment: str, raw_origins: str) -> tuple[list[str], str | None]:
+    """Return allowed CORS origins and optional regex; omit dev defaults in production."""
+    custom_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    if environment.strip().lower() == "production":
+        return list(dict.fromkeys(custom_origins)), None
+    return list(dict.fromkeys(DEFAULT_CORS_ORIGINS + custom_origins)), DEFAULT_CORS_ORIGIN_REGEX
+
+
+CORS_ORIGINS, CORS_ORIGIN_REGEX = get_cors_settings(ENVIRONMENT, os.getenv("CORS_ORIGINS", ""))
 
 # Brevo SMTP Configuration
 BREVO_SMTP_HOST = os.getenv("BREVO_SMTP_HOST", "smtp-relay.brevo.com")

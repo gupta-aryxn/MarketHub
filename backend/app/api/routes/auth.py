@@ -519,6 +519,7 @@ def get_me(
 
 
 @router.post("/api/auth/refresh")
+@rate_limit_auth("20/minute")
 def refresh_access_token(
     request: Request,
     response: Response,

@@ -3,7 +3,7 @@
  */
 
 import { API_BASE_URL } from '../../../shared/constants/auth'
-import { handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, handleSessionExpired } from '../../../shared/services/authService'
 
 export interface ProductReviewItem {
   id: number
@@ -63,7 +63,7 @@ export async function fetchProductReviews(
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(url, { headers })
+  const res = token ? await authorizedFetch(url, { headers }) : await fetch(url, { headers })
 
   if (res.status === 401 && token) handleSessionExpired()
   if (!res.ok) {
@@ -88,11 +88,17 @@ export async function submitProductReview(
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  })
+  const res = token
+    ? await authorizedFetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      })
+    : await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      })
 
   if (res.status === 401 && token) handleSessionExpired()
   if (!res.ok) {
@@ -135,7 +141,7 @@ export async function updateProductReview(
     Authorization: `Bearer ${token}`,
   }
 
-  const res = await fetch(url, {
+  const res = await authorizedFetch(url, {
     method: 'PUT',
     headers,
     body: JSON.stringify(payload),
@@ -162,7 +168,7 @@ export async function deleteProductReview(
     Authorization: `Bearer ${token}`,
   }
 
-  const res = await fetch(url, {
+  const res = await authorizedFetch(url, {
     method: 'DELETE',
     headers,
   })
@@ -183,7 +189,7 @@ export async function voteReviewHelpful(
   token: string
 ): Promise<VoteHelpfulResponse> {
   const url = `${API_BASE_URL}/api/products/${productId}/reviews/${reviewId}/helpful`
-  const res = await fetch(url, {
+  const res = await authorizedFetch(url, {
     method: 'POST',
     headers: {
       Accept: 'application/json',

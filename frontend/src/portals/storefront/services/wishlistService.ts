@@ -3,7 +3,7 @@
  */
 
 import { WISHLIST_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../shared/services/authService'
 import { telemetryService } from './telemetryService'
 
 export interface WishlistItem {
@@ -207,7 +207,7 @@ class WishlistService {
     }
 
     try {
-      const response = await fetch(WISHLIST_ENDPOINTS.GET, {
+      const response = await authorizedFetch(WISHLIST_ENDPOINTS.GET, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!response.ok) {
@@ -236,7 +236,7 @@ class WishlistService {
     const guestWishlist = this.readWishlist(WISHLIST_STORAGE_KEY)
 
     try {
-      const response = await fetch(WISHLIST_ENDPOINTS.GET, {
+      const response = await authorizedFetch(WISHLIST_ENDPOINTS.GET, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!response.ok) {
@@ -249,7 +249,7 @@ class WishlistService {
       const guestItemsToSync = guestWishlist.filter((item) => !remoteIds.has(item.productId))
 
       for (const item of guestItemsToSync) {
-        const addResponse = await fetch(WISHLIST_ENDPOINTS.ADD, {
+        const addResponse = await authorizedFetch(WISHLIST_ENDPOINTS.ADD, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${token}`,
@@ -265,7 +265,7 @@ class WishlistService {
 
       await Promise.all(this.pendingUpdates.values())
       const revisionBeforeRefresh = this.wishlistRevision
-      const finalResponse = await fetch(WISHLIST_ENDPOINTS.GET, {
+      const finalResponse = await authorizedFetch(WISHLIST_ENDPOINTS.GET, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!finalResponse.ok) {

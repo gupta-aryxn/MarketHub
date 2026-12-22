@@ -1,6 +1,6 @@
 import { useState, useId, useEffect, useMemo } from 'react'
 import { API_BASE_URL } from '../../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../../shared/services/authService'
 import type {
   SellerReturnItem,
   ReturnReviewPayload,
@@ -32,7 +32,7 @@ function ReturnEvidenceLink({ url }: { url: string }) {
 
     let active = true
     let createdUrl: string | null = null
-    fetch(`${API_BASE_URL}/api/orders/returns/evidence/${encodeURIComponent(filename)}`, {
+    authorizedFetch(`${API_BASE_URL}/api/orders/returns/evidence/${encodeURIComponent(filename)}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (response) => {

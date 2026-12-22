@@ -4,7 +4,7 @@
  */
 
 import { CART_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../shared/services/authService'
 import { telemetryService } from './telemetryService'
 import type { CartResponse } from '../types/order'
 
@@ -100,7 +100,7 @@ class CartService {
     try {
       await this.enqueueBackendOperation(async () => {
         if (getToken() !== token || this.activeUserId !== userId) return
-        const response = await fetch(
+        const response = await authorizedFetch(
           guestCart.length > 0 ? CART_ENDPOINTS.SYNC : CART_ENDPOINTS.GET,
           {
             method: guestCart.length > 0 ? 'POST' : 'GET',
@@ -308,7 +308,7 @@ class CartService {
     if (!token) return
     try {
       await this.enqueueBackendOperation(async () => {
-        const response = await fetch(CART_ENDPOINTS.CLEAR, {
+        const response = await authorizedFetch(CART_ENDPOINTS.CLEAR, {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` },
         })
@@ -375,7 +375,7 @@ class CartService {
     const backendItemId = item?.backendItemId ?? this.backendItemIds.get(compositeId)
     if (!item) {
       if (!backendItemId) return
-      const removeResponse = await fetch(CART_ENDPOINTS.REMOVE_ITEM(backendItemId), {
+      const removeResponse = await authorizedFetch(CART_ENDPOINTS.REMOVE_ITEM(backendItemId), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -405,7 +405,7 @@ class CartService {
     }
 
     if (backendItemId) {
-      const response = await fetch(CART_ENDPOINTS.UPDATE_ITEM(backendItemId), {
+      const response = await authorizedFetch(CART_ENDPOINTS.UPDATE_ITEM(backendItemId), {
         method: 'PATCH',
         headers,
         body: JSON.stringify({ quantity: item.quantity }),
@@ -439,7 +439,7 @@ class CartService {
       }
     }
 
-    const response = await fetch(CART_ENDPOINTS.ADD, {
+    const response = await authorizedFetch(CART_ENDPOINTS.ADD, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -474,7 +474,7 @@ class CartService {
     }
 
     const data: CartResponse = await response.json()
-    if (getToken() !== token || this.activeUserId !== userId) return
+    if (!getToken() || this.activeUserId !== userId) return
     const matched = data.items.find((entry) => {
       if (item.variantId != null) {
         return entry.product_id === item.productId && entry.variant_id === item.variantId
@@ -510,7 +510,7 @@ class CartService {
     this.saveCart(latestCart)
     if (latestItem.quantity !== matched.quantity && latestItem.quantity > 0) {
       // Only sync once if quantity still differs within valid stock
-      const patchRes = await fetch(CART_ENDPOINTS.UPDATE_ITEM(matched.id), {
+      const patchRes = await authorizedFetch(CART_ENDPOINTS.UPDATE_ITEM(matched.id), {
         method: 'PATCH',
         headers,
         body: JSON.stringify({ quantity: latestItem.quantity }),

@@ -1,5 +1,5 @@
 import { API_BASE_URL, ORDER_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../shared/services/authService'
 import type {
   CheckoutSummaryResponse,
   OrderCreatePayload,
@@ -89,7 +89,7 @@ async function authFetch<T>(url: string, options: RequestInit = {}): Promise<T> 
     ? url
     : `${cleanBase}/${url.replace(/^\/+/, '')}`
 
-  const res = await fetch(resolvedUrl, { ...options, headers })
+  const res = await authorizedFetch(resolvedUrl, { ...options, headers })
   if (res.status === 401) {
     handleSessionExpired()
   }
@@ -164,7 +164,7 @@ export async function uploadReturnEvidence(file: File): Promise<{ image_url: str
   if (token) headers.Authorization = `Bearer ${token}`
   const body = new FormData()
   body.append('file', file)
-  const response = await fetch(ORDER_ENDPOINTS.RETURN_EVIDENCE, { method: 'POST', headers, body })
+  const response = await authorizedFetch(ORDER_ENDPOINTS.RETURN_EVIDENCE, { method: 'POST', headers, body })
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     throw new Error(data.detail || 'Evidence upload failed')

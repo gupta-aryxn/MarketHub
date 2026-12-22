@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { getToken } from '../services/authService'
+import { getToken, handleSessionExpired, refreshAccessToken } from '../services/authService'
 
 export interface ServerEventEnvelope {
   event_id?: string
@@ -89,22 +89,46 @@ export function useServerEvents({ url, enabled = true, onEvent }: UseServerEvent
     let activeController: AbortController | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
     let backoffMs = 1000
+    let currentToken: string | null = token
     const seenEventIds = new Set<string>()
 
     const connect = async () => {
-      if (isDisposed) return
+      if (isDisposed || !currentToken) return
       const controller = new AbortController()
       activeController = controller
 
       try {
-        const response = await fetch(url, {
+        let response = await fetch(url, {
           method: 'GET',
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${currentToken}`,
             Accept: 'text/event-stream',
           },
           signal: controller.signal,
         })
+
+        if (response.status === 401 && !isDisposed) {
+          const refreshed = await refreshAccessToken()
+          if (!refreshed) {
+            isDisposed = true
+            handleSessionExpired('Your session has expired. Please sign in again.')
+            return
+          }
+          currentToken = refreshed
+          response = await fetch(url, {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${currentToken}`,
+              Accept: 'text/event-stream',
+            },
+            signal: controller.signal,
+          })
+          if (response.status === 401) {
+            isDisposed = true
+            handleSessionExpired('Your session has expired. Please sign in again.')
+            return
+          }
+        }
 
         if (!response.ok || !response.body) {
           throw new Error(`SSE connection failed (${response.status})`)

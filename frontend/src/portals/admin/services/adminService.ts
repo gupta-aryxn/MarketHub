@@ -1,7 +1,7 @@
 /** Admin API service for dashboard statistics, user management, and seller reviews. */
 
 import { ADMIN_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../shared/services/authService'
 import type {
   AdminDashboardStatsResponse,
   AdminUsersListResponse,
@@ -106,7 +106,7 @@ async function authFetch<T>(
 
     let response: Response
     try {
-      response = await fetch(url, { ...options, headers })
+      response = await authorizedFetch(url, { ...options, headers })
     } catch {
       throw new AdminApiError(
         'Cannot connect to MarketHub backend server. Please verify the backend is running.',

@@ -172,3 +172,16 @@ def test_refresh_token_expiry_logout_and_password_change_revocation():
         assert client.post("/api/auth/refresh").status_code == 401
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+def test_cors_production_gating():
+    from app.core.config import get_cors_settings
+
+    prod_origins, prod_regex = get_cors_settings("production", "https://shop.markethub.com, https://admin.markethub.com")
+    assert prod_origins == ["https://shop.markethub.com", "https://admin.markethub.com"]
+    assert prod_regex is None
+
+    dev_origins, dev_regex = get_cors_settings("development", "https://custom.local")
+    assert "http://localhost:5173" in dev_origins
+    assert "https://custom.local" in dev_origins
+    assert dev_regex is not None

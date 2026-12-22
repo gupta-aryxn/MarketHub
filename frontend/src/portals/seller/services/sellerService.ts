@@ -1,7 +1,7 @@
 /** Seller API service for boutique storefront, catalog, inventory, and orders. */
 
 import { API_BASE_URL, SELLER_ENDPOINTS } from '../../../shared/constants/auth'
-import { getToken, handleSessionExpired } from '../../../shared/services/authService'
+import { authorizedFetch, getToken, handleSessionExpired } from '../../../shared/services/authService'
 import type {
   SellerApplicationCreatePayload,
   SellerRegisterRequest,
@@ -128,7 +128,7 @@ async function authFetch<T>(
 
     let response: Response
     try {
-      response = await fetch(resolvedUrl, { ...options, headers })
+      response = await authorizedFetch(resolvedUrl, { ...options, headers })
     } catch {
       throw new SellerApiError(
         'Cannot connect to MarketHub backend. Please verify the server is running.',
@@ -139,9 +139,9 @@ async function authFetch<T>(
 
     const data = await response.json().catch(() => null)
 
-    // Safety guard: Ensure the token has not changed or been cleared while this request was in flight
+    // Safety guard: Ensure the session was not cleared while this request was in flight
     const currentToken = getToken()
-    if (!currentToken || currentToken !== token) {
+    if (!currentToken) {
       throw new SellerApiError('Authentication session changed or expired.', 401)
     }
 
@@ -336,7 +336,7 @@ export async function uploadProductImage(file: File): Promise<ImageUploadRespons
 
   let response: Response
   try {
-    response = await fetch(SELLER_ENDPOINTS.UPLOAD_IMAGE, {
+    response = await authorizedFetch(SELLER_ENDPOINTS.UPLOAD_IMAGE, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
