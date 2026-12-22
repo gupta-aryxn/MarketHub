@@ -107,6 +107,7 @@ from app.search import search_sync
 from app.services.order_service import (
     _refresh_order_status,
     _restore_order_item_inventory,
+    lock_products_and_variants_ordered,
 )
 from app.services.product_service import (
     _sync_parent_price_from_variants,
@@ -822,16 +823,6 @@ def _change_replacement_stock(
     adjustment: int,
     returning_original: bool = False,
 ) -> None:
-    product = (
-        db.query(Product)
-        .filter(Product.id == item.product_id)
-        .with_for_update()
-        .first()
-    )
-    if not product:
-        raise HTTPException(status_code=404, detail="Product no longer exists")
-
-    variant = None
     if returning_original:
         variant_id = item.variant_id
     elif ret.request_type == "EXCHANGE":
@@ -839,18 +830,19 @@ def _change_replacement_stock(
     else:
         variant_id = item.variant_id
 
+    locked_products, locked_variants = lock_products_and_variants_ordered(
+        db,
+        [item.product_id],
+        [variant_id] if variant_id is not None else (),
+    )
+    product = locked_products.get(item.product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product no longer exists")
+
+    variant = None
     if variant_id is not None:
-        variant_query = (
-            db.query(ProductVariant)
-            .filter(
-                ProductVariant.id == variant_id,
-                ProductVariant.product_id == product.id,
-            )
-        )
-        if not returning_original:
-            variant_query = variant_query.filter(ProductVariant.is_active.is_(True))
-        variant = variant_query.with_for_update().first()
-        if not variant:
+        variant = locked_variants.get(variant_id)
+        if not variant or variant.product_id != product.id or (not returning_original and not variant.is_active):
             raise HTTPException(status_code=409, detail="Replacement variant is unavailable")
 
     if variant is None and _has_product_variants(db, product.id):
@@ -972,6 +964,13 @@ def apply_as_seller(
     cats_str = ",".join(categories_list) if isinstance(categories_list, list) else categories_list
 
     if target_draft:
+        validate_transition(
+            "SellerApplication",
+            target_draft.status,
+            "PENDING",
+            SELLER_APPLICATION_TRANSITIONS,
+            status_code=status.HTTP_409_CONFLICT,
+        )
         new_application = target_draft
         new_application.shop_name = clean_shop_name
         new_application.status = "PENDING"
@@ -2304,13 +2303,9 @@ def adjust_inventory_stock(
     db: Session = Depends(get_db),
 ):
     """Adjust product inventory count (restock or deduction) and log an audit trail."""
-    prod = (
-        db.query(Product)
-        .filter(Product.id == product_id, Product.seller_id == seller.seller_id)
-        .with_for_update()
-        .first()
-    )
-    if not prod:
+    locked_products, _ = lock_products_and_variants_ordered(db, [product_id])
+    prod = locked_products.get(product_id)
+    if not prod or prod.seller_id != seller.seller_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Product not found or does not belong to your shop",
@@ -2936,8 +2931,14 @@ def schedule_return_pickup(
     )
     if not ret:
         raise HTTPException(status_code=404, detail="Return request not found")
-    if ret.status not in ("ACCEPTED", "PICKUP_IN_PROGRESS"):
-        raise HTTPException(status_code=409, detail="Pickup can only be scheduled for an accepted request")
+    validate_transition(
+        "ReturnRequest",
+        ret.status,
+        "PICKUP_IN_PROGRESS",
+        RETURN_REQUEST_TRANSITIONS,
+        allow_same_state=True,
+        status_code=409,
+    )
     pickup = (
         db.query(ReturnPickup)
         .filter(ReturnPickup.return_request_id == ret.id)

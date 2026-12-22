@@ -13,7 +13,7 @@ Key Guarantees:
 - Idempotent Processing: Always rebuilds the latest entity state directly from
   PostgreSQL rather than relying on stale queue payloads.
 - Exponential Backoff & Dead-Letter: Failed jobs back off exponentially up to
-  max_retries, then move to DEAD_LETTER with detailed error logging.
+  max_retries, then move to DEAD with detailed error logging.
 - Task Verification: A job is only marked SUCCEEDED after Meilisearch confirms
   that the asynchronous indexing/deletion task has succeeded.
 - Secret Privacy: Never logs or stores master keys, passwords, or customer PII.
@@ -466,7 +466,7 @@ class SearchSyncWorker:
 
             latest_dead = (
                 db.query(SearchSyncOutbox.job_id, SearchSyncOutbox.last_error, SearchSyncOutbox.updated_at)
-                .filter(SearchSyncOutbox.status == "DEAD_LETTER")
+                .filter(SearchSyncOutbox.status == "DEAD")
                 .order_by(SearchSyncOutbox.updated_at.desc())
                 .first()
             )
@@ -484,7 +484,7 @@ class SearchSyncWorker:
 
             return {
                 "worker": "SearchSyncWorker",
-                "healthy": meili_healthy and stats.get("DEAD_LETTER", 0) == 0,
+                "healthy": meili_healthy and stats.get("DEAD", 0) == 0,
                 "meilisearch": {
                     "healthy": meili_healthy,
                     "status": meili_status,
@@ -494,7 +494,7 @@ class SearchSyncWorker:
                     "pending": stats.get("PENDING", 0),
                     "processing": stats.get("PROCESSING", 0),
                     "succeeded": stats.get("SUCCEEDED", 0),
-                    "dead_letter": stats.get("DEAD_LETTER", 0),
+                    "dead_letter": stats.get("DEAD", 0),
                     "oldest_pending_at": oldest_pending[0].isoformat() if oldest_pending and oldest_pending[0] else None,
                     "latest_dead_letter": {
                         "job_id": latest_dead[0],

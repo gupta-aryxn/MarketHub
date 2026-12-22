@@ -233,7 +233,7 @@ def test_outbox_recovery_dead_letter_transition(phase1_context):
         worker.recover_abandoned_jobs(db)
 
         db.refresh(job)
-        assert job.status == "DEAD_LETTER"
+        assert job.status == "DEAD"
         assert job.retry_count == 5
         assert job.completed_at is not None
         assert "max retries" in job.last_error.lower()

@@ -423,3 +423,99 @@ def test_concurrent_duplicate_idempotency_key_creates_single_order(pg_session_fa
     assert updated_prod.stock_quantity == 8  # Deducted only once (10 - 2)
     assert adj_count == 1
     verify_db.close()
+
+
+def test_concurrent_cancellation_restock_ordered_locking(pg_session_factory, concurrency_fixtures):
+    """Concurrent multi-product order cancellations must restore stock atomically without deadlocks."""
+    from app.api.routes.orders import cancel_buyer_order
+    from app.schemas.base import OrderCancelRequest
+
+    seller_id = concurrency_fixtures["seller_id"]
+    category_id = concurrency_fixtures["category_id"]
+    buyer_ids = concurrency_fixtures["buyer_ids"][:6]
+
+    setup_db = pg_session_factory()
+    try:
+        prod_a = Product(
+            seller_id=seller_id,
+            category_id=category_id,
+            name="Cancel Lock Product A",
+            price=Decimal("200.00"),
+            stock_quantity=20,
+            sku=f"CL-A-{uuid.uuid4().hex[:6]}",
+            is_active=True,
+            moderation_status="APPROVED",
+        )
+        prod_b = Product(
+            seller_id=seller_id,
+            category_id=category_id,
+            name="Cancel Lock Product B",
+            price=Decimal("300.00"),
+            stock_quantity=20,
+            sku=f"CL-B-{uuid.uuid4().hex[:6]}",
+            is_active=True,
+            moderation_status="APPROVED",
+        )
+        setup_db.add_all([prod_a, prod_b])
+        setup_db.flush()
+        pid_a, pid_b = prod_a.id, prod_b.id
+
+        order_pairs: list[tuple[int, int]] = []
+        for idx, bid in enumerate(buyer_ids):
+            cart = setup_db.query(Cart).filter(Cart.user_id == bid).first()
+            if not cart:
+                cart = Cart(user_id=bid)
+                setup_db.add(cart)
+                setup_db.flush()
+            else:
+                setup_db.query(CartItem).filter(CartItem.cart_id == cart.id).delete()
+                setup_db.flush()
+
+            pair = [pid_a, pid_b] if idx % 2 == 0 else [pid_b, pid_a]
+            for pid in pair:
+                setup_db.add(CartItem(cart_id=cart.id, product_id=pid, variant_id=None, quantity=1))
+            setup_db.commit()
+
+            buyer = setup_db.query(User).filter(User.id == bid).first()
+            req = OrderCreateRequest(
+                direct_buy_item=None,
+                shipping_address="100 Cancel Way",
+                shipping_city="Mumbai",
+                shipping_state="Maharashtra",
+                shipping_pincode="400001",
+                payment_method="COD",
+            )
+            ord_resp = create_customer_order(payload=req, background_tasks=None, current_user=buyer, db=setup_db)
+            order_pairs.append((bid, ord_resp.id))
+    finally:
+        setup_db.close()
+
+    def cancel_one(pair: tuple[int, int]) -> str:
+        bid, oid = pair
+        db = pg_session_factory()
+        try:
+            buyer = db.query(User).filter(User.id == bid).first()
+            res = cancel_buyer_order(
+                order_id=oid,
+                payload=OrderCancelRequest(reason="Changed mind"),
+                background_tasks=None,
+                current_user=buyer,
+                db=db,
+            )
+            return res.status
+        finally:
+            db.close()
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        statuses = [f.result() for f in as_completed([pool.submit(cancel_one, p) for p in order_pairs])]
+
+    assert all(s == "CANCELLED" for s in statuses)
+
+    verify_db = pg_session_factory()
+    try:
+        pa = verify_db.query(Product).filter(Product.id == pid_a).first()
+        pb = verify_db.query(Product).filter(Product.id == pid_b).first()
+        assert pa.stock_quantity == 20
+        assert pb.stock_quantity == 20
+    finally:
+        verify_db.close()

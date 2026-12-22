@@ -100,6 +100,7 @@ from app.schemas import (
 from app.search import search_sync
 from app.services.order_service import (
     format_order_response,
+    lock_products_and_variants_ordered,
 )
 from app.services.product_service import (
     _sync_parent_price_from_variants,
@@ -111,6 +112,7 @@ from app.services.seller_service import (
     create_seller_notification,
 )
 from app.services.state_machine import (
+    REFUND_REQUEST_TRANSITIONS,
     RETURN_REQUEST_TRANSITIONS,
     SELLER_APPLICATION_TRANSITIONS,
     validate_transition,
@@ -3361,7 +3363,8 @@ def adjust_admin_product_inventory(
     db: Session = Depends(get_db),
 ):
     """Admin increases, decreases, or manually sets product stock with audit log."""
-    prod = db.query(Product).filter(Product.id == product_id).with_for_update().first()
+    locked_products, _ = lock_products_and_variants_ordered(db, [product_id])
+    prod = locked_products.get(product_id)
     if not prod:
         raise HTTPException(status_code=404, detail="Product not found.")
 
@@ -3944,9 +3947,19 @@ def update_admin_refund_status(
     if not payload.status:
         raise HTTPException(status_code=400, detail="Refund status is required for admin status updates.")
 
-    ref = db.query(RefundRequest).filter(RefundRequest.id == refund_id).first()
+    ref = db.query(RefundRequest).filter(RefundRequest.id == refund_id).with_for_update().first()
     if not ref:
         raise HTTPException(status_code=404, detail="Refund request not found.")
+
+    prev_status = ref.status
+    validate_transition(
+        "RefundRequest",
+        prev_status,
+        payload.status,
+        REFUND_REQUEST_TRANSITIONS,
+        allow_same_state=True,
+        status_code=409,
+    )
 
     if payload.status == "PROCESSED":
         has_gateway_confirmation = bool(
@@ -3958,7 +3971,6 @@ def update_admin_refund_status(
                 detail="No payment gateway is connected. Financial disbursement cannot be marked as PROCESSED without live gateway integration confirmation or transaction reference.",
             )
 
-    prev_status = ref.status
     is_status_changed = (payload.status != prev_status)
     ref.status = payload.status
     if payload.notes:
@@ -4878,7 +4890,7 @@ def end_admin_offer(
 # Search Sync Outbox Dead Letter Queue (DLQ) & Replay Endpoints
 # -----------------------------------------------------------------------------
 
-DEAD_DLQ_STATUSES = ("DEAD", "DEAD_LETTER")
+DEAD_DLQ_STATUS = "DEAD"
 
 
 @router.get("/api/admin/search-sync/dlq")
@@ -4889,7 +4901,7 @@ def list_search_sync_dlq(
     db: Session = Depends(get_db),
 ):
     """List dead-lettered SearchSyncOutbox events with summary counts."""
-    base_query = db.query(SearchSyncOutbox).filter(SearchSyncOutbox.status.in_(DEAD_DLQ_STATUSES))
+    base_query = db.query(SearchSyncOutbox).filter(SearchSyncOutbox.status == DEAD_DLQ_STATUS)
     total = base_query.count()
     rows = (
         base_query.order_by(SearchSyncOutbox.failed_at.desc().nullslast(), SearchSyncOutbox.id.desc())
@@ -4950,7 +4962,7 @@ def replay_search_sync_dlq_event(
     )
     if not row:
         raise HTTPException(status_code=404, detail="Search sync outbox event not found")
-    if row.status not in DEAD_DLQ_STATUSES:
+    if row.status != DEAD_DLQ_STATUS:
         raise HTTPException(
             status_code=409,
             detail=f"Only DEAD outbox events can be replayed (current status: {row.status})",
@@ -4990,7 +5002,7 @@ def replay_all_search_sync_dlq_events(
     """Bulk reset all DEAD SearchSyncOutbox events back to PENDING for immediate retry."""
     dead_rows = (
         db.query(SearchSyncOutbox)
-        .filter(SearchSyncOutbox.status.in_(DEAD_DLQ_STATUSES))
+        .filter(SearchSyncOutbox.status == DEAD_DLQ_STATUS)
         .with_for_update()
         .all()
     )

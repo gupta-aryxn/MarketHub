@@ -161,7 +161,7 @@ def test_worker_dead_letter_queue_on_max_retries(db, sample_merchant_and_product
         assert success is False
 
         db.refresh(job)
-        assert job.status == "DEAD_LETTER"
+        assert job.status == "DEAD"
         assert job.retry_count == 3
         assert job.completed_at is not None
         assert "Unprocessable entity" in job.last_error

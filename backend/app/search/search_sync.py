@@ -149,7 +149,8 @@ def get_persistent_outbox_status(db: Session) -> dict[str, Any]:
         "pending": stats_map.get("PENDING", 0),
         "processing": stats_map.get("PROCESSING", 0),
         "succeeded": stats_map.get("SUCCEEDED", 0),
-        "dead_letter": stats_map.get("DEAD_LETTER", 0),
+        "dead": stats_map.get("DEAD", 0),
+        "dead_letter": stats_map.get("DEAD", 0),
         "recent_jobs": [
             {
                 "id": j.id,
@@ -189,7 +190,7 @@ class OutboxJob:
         self.retry_count = 0
         self.max_retries = max_retries
         self.last_error = error
-        self.status = "PENDING"  # PENDING, SUCCEEDED, DEAD_LETTER
+        self.status = "PENDING"  # PENDING, SUCCEEDED, DEAD
         self.created_at = datetime.now(timezone.utc)
         self.last_attempt_at = datetime.now(timezone.utc)
 
@@ -242,7 +243,7 @@ class InMemorySearchSyncOutbox:
         with self._lock:
             total = len(self._jobs)
             pending = sum(1 for j in self._jobs.values() if j.status == "PENDING")
-            dead_letter = sum(1 for j in self._jobs.values() if j.status == "DEAD_LETTER")
+            dead_letter = sum(1 for j in self._jobs.values() if j.status == "DEAD")
             succeeded = sum(1 for j in self._jobs.values() if j.status == "SUCCEEDED")
             return {
                 "total_jobs": total,
@@ -523,14 +524,14 @@ def retry_pending_syncs(db: Session, wait: bool = True, timeout_ms: int = 5000) 
                 succeeded += 1
             else:
                 if job.retry_count >= job.max_retries:
-                    job.status = "DEAD_LETTER"
-                    logger.error("Job %s reached max retries (%s) and was moved to DEAD_LETTER.", job.job_id, job.max_retries)
+                    job.status = "DEAD"
+                    logger.error("Job %s reached max retries (%s) and was moved to DEAD.", job.job_id, job.max_retries)
                 failed += 1
 
         except Exception as e:
             job.last_error = str(e)
             if job.retry_count >= job.max_retries:
-                job.status = "DEAD_LETTER"
+                job.status = "DEAD"
             failed += 1
 
     return {

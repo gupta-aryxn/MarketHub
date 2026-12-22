@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.order import OrderItem, ReturnRequest, ReturnTrackingEvent
-from app.models.product import InventoryAdjustment, Product, ProductVariant
+from app.models.product import InventoryAdjustment, Product
 from app.models.user import User
 from app.services.product_service import _sync_parent_stock_from_variants
 
@@ -129,28 +129,22 @@ def _change_replacement_stock(
     adjustment: int,
     returning_original: bool = False,
 ) -> None:
-    product = (
-        db.query(Product)
-        .filter(Product.id == item.product_id)
-        .with_for_update()
-        .first()
+    from app.services.order_service import lock_products_and_variants_ordered
+
+    target_variant_id = ret.requested_variant_id if not returning_original else item.variant_id
+    locked_products, locked_variants = lock_products_and_variants_ordered(
+        db,
+        [item.product_id],
+        [target_variant_id] if target_variant_id is not None else (),
     )
+    product = locked_products.get(item.product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    target_variant_id = ret.requested_variant_id if not returning_original else item.variant_id
     variant = None
     if target_variant_id is not None:
-        variant = (
-            db.query(ProductVariant)
-            .filter(
-                ProductVariant.id == target_variant_id,
-                ProductVariant.product_id == product.id,
-            )
-            .with_for_update()
-            .first()
-        )
-        if not variant:
+        variant = locked_variants.get(target_variant_id)
+        if not variant or variant.product_id != product.id:
             raise HTTPException(status_code=404, detail="Target replacement variant not found")
 
     if variant:

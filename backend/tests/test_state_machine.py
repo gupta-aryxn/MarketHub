@@ -13,11 +13,12 @@ from sqlalchemy.pool import StaticPool
 from app.core.auth import create_access_token
 from app.db.session import Base, get_db
 from app.main import app
-from app.models.order import Order, OrderItem, ReturnRequest
+from app.models.order import Order, OrderItem, RefundRequest, ReturnRequest
 from app.models.product import Category, Product
 from app.models.user import SellerApplication, User
 from app.services.state_machine import (
     ORDER_ITEM_TRANSITIONS,
+    REFUND_REQUEST_TRANSITIONS,
     RETURN_REQUEST_TRANSITIONS,
     SELLER_APPLICATION_TRANSITIONS,
     validate_transition,
@@ -136,6 +137,38 @@ def test_seller_application_disallowed_transitions(current: str, target: str):
     assert target in detail
 
 
+@pytest.mark.parametrize(
+    "current,target",
+    [
+        ("REQUESTED", "APPROVED"),
+        ("REQUESTED", "PROCESSED"),
+        ("REQUESTED", "REJECTED"),
+        ("APPROVED", "PROCESSED"),
+        ("APPROVED", "REJECTED"),
+    ],
+)
+def test_refund_request_allowed_transitions(current: str, target: str):
+    validate_transition("RefundRequest", current, target, REFUND_REQUEST_TRANSITIONS)
+
+
+@pytest.mark.parametrize(
+    "current,target",
+    [
+        ("PROCESSED", "REQUESTED"),
+        ("PROCESSED", "APPROVED"),
+        ("PROCESSED", "REJECTED"),
+        ("REJECTED", "APPROVED"),
+        ("REJECTED", "PROCESSED"),
+    ],
+)
+def test_refund_request_disallowed_transitions(current: str, target: str):
+    with pytest.raises(HTTPException) as exc_info:
+        validate_transition("RefundRequest", current, target, REFUND_REQUEST_TRANSITIONS, status_code=409)
+    detail = str(exc_info.value.detail)
+    assert current in detail
+    assert target in detail
+
+
 def test_routes_reject_invalid_state_transitions_without_mutating_db():
     engine = create_engine(
         "sqlite://",
@@ -220,12 +253,22 @@ def test_routes_reject_invalid_state_transitions_without_mutating_db():
             status="REJECTED",
         )
         db.add(rejected_return)
+        processed_refund = RefundRequest(
+            order_item_id=delivered_item.id,
+            seller_id=seller.id,
+            buyer_id=buyer.id,
+            amount=Decimal("100.00"),
+            reason="Already processed",
+            status="PROCESSED",
+        )
+        db.add(processed_refund)
         db.commit()
 
         admin_id, seller_id = admin.id, seller.id
         app_id = app_record.id
         delivered_item_id, cancelled_item_id = delivered_item.id, cancelled_item.id
         rejected_return_id = rejected_return.id
+        processed_refund_id = processed_refund.id
     finally:
         db.close()
 
@@ -278,6 +321,15 @@ def test_routes_reject_invalid_state_transitions_without_mutating_db():
         assert r4.status_code == 409
         assert "APPROVED" in r4.json()["detail"]
 
+        # 5. RefundRequest: PROCESSED -> APPROVED (invalid)
+        r5 = client.patch(
+            f"/api/admin/refunds/{processed_refund_id}",
+            json={"status": "APPROVED"},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert r5.status_code == 409
+        assert "PROCESSED" in r5.json()["detail"]
+
         # Verify DB state remained untouched
         verify_db = TestingSessionLocal()
         try:
@@ -285,6 +337,7 @@ def test_routes_reject_invalid_state_transitions_without_mutating_db():
             assert verify_db.query(OrderItem).filter(OrderItem.id == cancelled_item_id).first().fulfillment_status == "CANCELLED"
             assert verify_db.query(ReturnRequest).filter(ReturnRequest.id == rejected_return_id).first().status == "REJECTED"
             assert verify_db.query(SellerApplication).filter(SellerApplication.id == app_id).first().status == "APPROVED"
+            assert verify_db.query(RefundRequest).filter(RefundRequest.id == processed_refund_id).first().status == "PROCESSED"
         finally:
             verify_db.close()
     finally:

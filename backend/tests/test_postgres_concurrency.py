@@ -19,6 +19,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.api.routes.orders import create_customer_order
 from app.db.session import Base
@@ -47,8 +48,8 @@ def pg_server():
 
     proc = subprocess.Popen(
         [PG_BIN, "-D", PG_DATA, "-p", str(PG_PORT), "-h", "127.0.0.1"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     # Poll until PostgreSQL is fully started and accepting connections
     import psycopg
@@ -57,8 +58,7 @@ def pg_server():
     raw_conn_url = f"postgresql://postgres@127.0.0.1:{PG_PORT}/postgres"
     while time.time() < deadline:
         if proc.poll() is not None:
-            _, err = proc.communicate()
-            raise RuntimeError(f"PostgreSQL exited prematurely: {err.decode('utf-8', errors='ignore')}")
+            raise RuntimeError(f"PostgreSQL exited prematurely with code {proc.returncode}")
         try:
             with psycopg.connect(raw_conn_url, connect_timeout=2):
                 connected = True
@@ -87,16 +87,17 @@ def pg_server():
 def pg_engine(pg_server):
     engine = create_engine(
         PG_URL,
-        pool_size=25,
-        max_overflow=15,
+        poolclass=NullPool,
         isolation_level="READ COMMITTED",
     )
     # Explicitly print target connection info for independent verification
     with engine.connect() as conn:
         res = conn.exec_driver_sql("SELECT version(), current_setting('port'), current_database()").fetchone()
         print(f"\n[VERIFIED POSTGRESQL CONNECTION] Version: {res[0]} | Port: {res[1]} | DB: {res[2]}\n")
+    Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield engine
+    engine.dispose()
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
 

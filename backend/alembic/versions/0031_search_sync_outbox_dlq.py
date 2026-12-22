@@ -22,6 +22,10 @@ def upgrade() -> None:
         "search_sync_outbox",
         sa.Column("failed_at", sa.DateTime(timezone=True), nullable=True),
     )
+    op.execute(
+        "UPDATE search_sync_outbox SET status = 'DEAD', failed_at = COALESCE(failed_at, completed_at, updated_at) "
+        "WHERE status = 'DEAD_LETTER'"
+    )
 
 
 def downgrade() -> None:

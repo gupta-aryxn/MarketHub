@@ -31,6 +31,13 @@ SELLER_APPLICATION_TRANSITIONS: dict[str, set[str]] = {
     "REJECTED": {"DRAFT", "PENDING"},
 }
 
+REFUND_REQUEST_TRANSITIONS: dict[str, set[str]] = {
+    "REQUESTED": {"APPROVED", "PROCESSED", "REJECTED"},
+    "APPROVED": {"PROCESSED", "REJECTED"},
+    "PROCESSED": set(),
+    "REJECTED": set(),
+}
+
 
 def validate_transition(
     entity_name: str,

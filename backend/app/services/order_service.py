@@ -71,27 +71,19 @@ def _restore_order_item_inventory(
     reason: str,
 ) -> int:
     """Restore stock for cancelled or returned order items with inventory audit logging."""
-    product = (
-        db.query(Product)
-        .filter(Product.id == item.product_id)
-        .with_for_update()
-        .first()
+    locked_products, locked_variants = lock_products_and_variants_ordered(
+        db,
+        [item.product_id],
+        [item.variant_id] if item.variant_id is not None else (),
     )
+    product = locked_products.get(item.product_id)
     if not product:
         raise HTTPException(status_code=409, detail="Purchased product no longer exists; inventory needs review")
 
     variant = None
     if item.variant_id is not None:
-        variant = (
-            db.query(ProductVariant)
-            .filter(
-                ProductVariant.id == item.variant_id,
-                ProductVariant.product_id == product.id,
-            )
-            .with_for_update()
-            .first()
-        )
-        if not variant:
+        variant = locked_variants.get(item.variant_id)
+        if not variant or variant.product_id != product.id:
             raise HTTPException(status_code=409, detail="Purchased variant no longer exists; inventory needs review")
     elif item.variant_title_snapshot and _has_product_variants(db, product.id):
         raise HTTPException(status_code=409, detail="Purchased variant identity is unavailable; inventory needs review")

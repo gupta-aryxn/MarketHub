@@ -460,7 +460,7 @@ def test_exponential_backoff_and_dead_letter():
         db.commit()
         worker._handle_failure(db, job, fake_error)
 
-        assert job.status == "DEAD_LETTER"
+        assert job.status == "DEAD"
         assert job.retry_count == 2
         assert job.completed_at is not None
         assert "Simulated connection timeout" in job.last_error
