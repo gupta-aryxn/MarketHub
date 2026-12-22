@@ -17,6 +17,7 @@ import abc
 import logging
 import math
 import os
+import time
 from typing import Sequence
 
 from dotenv import load_dotenv
@@ -368,6 +369,8 @@ class NvidiaEmbeddingProvider(BaseEmbeddingProvider):
         self._base_url = (base_url or os.getenv("NVIDIA_BASE_URL", self.DEFAULT_BASE_URL)).strip().rstrip("/")
         self._model = model or os.getenv("EMBEDDING_MODEL", self.DEFAULT_MODEL).strip()
         self._dimensions = dimensions or int(os.getenv("EMBEDDING_DIMENSIONS", str(self.DEFAULT_DIMENSIONS)))
+        self._http_client = None
+        self._query_cache: dict[str, tuple[float, list[float]]] = {}
 
     @property
     def provider_name(self) -> str:
@@ -531,6 +534,8 @@ class OllamaEmbeddingProvider(BaseEmbeddingProvider):
             or os.getenv("EMBEDDING_MODEL", self.DEFAULT_MODEL)
         ).strip()
         self._dimensions = dimensions or int(os.getenv("EMBEDDING_DIMENSIONS", str(self.DEFAULT_DIMENSIONS)))
+        self._http_client = None
+        self._query_cache: dict[str, tuple[float, list[float]]] = {}
 
     @property
     def provider_name(self) -> str:
@@ -562,18 +567,22 @@ class OllamaEmbeddingProvider(BaseEmbeddingProvider):
 
         try:
             import httpx
-            with httpx.Client(timeout=30.0) as client:
-                response = client.post(endpoint, json=payload)
-                if response.status_code != 200:
-                    logger.error(
-                        "Ollama embed API error: status %d (%s)",
-                        response.status_code,
-                        response.text[:200],
-                    )
-                    raise EmbeddingProviderError(
-                        f"Ollama API returned HTTP {response.status_code}: {response.text[:200]}"
-                    )
-                data = response.json()
+            if self._http_client is None:
+                self._http_client = httpx.Client(
+                    timeout=httpx.Timeout(connect=2.0, read=10.0, write=5.0, pool=2.0),
+                    limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+                )
+            response = self._http_client.post(endpoint, json=payload)
+            if response.status_code != 200:
+                logger.error(
+                    "Ollama embed API error: status %d (%s)",
+                    response.status_code,
+                    response.text[:200],
+                )
+                raise EmbeddingProviderError(
+                    f"Ollama API returned HTTP {response.status_code}: {response.text[:200]}"
+                )
+            data = response.json()
         except ImportError:
             import json
             import urllib.request
@@ -605,10 +614,19 @@ class OllamaEmbeddingProvider(BaseEmbeddingProvider):
         return [[float(x) for x in emb] for emb in embeddings]
 
     def generate_query_embedding(self, query: str) -> list[float]:
+        key = query.strip().lower()
+        now = time.monotonic()
+        cached = self._query_cache.get(key)
+        if cached is not None and (now - cached[0]) < 300.0:
+            return cached[1]
         results = self._call_embed_api(query)
         if not results:
             raise EmbeddingProviderError("Ollama returned empty embedding list for query")
-        return results[0]
+        vec = results[0]
+        if len(self._query_cache) >= 256:
+            self._query_cache.pop(next(iter(self._query_cache)))
+        self._query_cache[key] = (now, vec)
+        return vec
 
     def generate_document_embedding(self, text: str) -> list[float]:
         results = self._call_embed_api(text)

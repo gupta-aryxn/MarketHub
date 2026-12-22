@@ -83,6 +83,8 @@ services:
       OTEL_ENABLED: "false"
       ENABLE_MEILISEARCH_AUTO_INIT: "true"
       ENABLE_SEMANTIC_SEARCH: "true"
+      ENABLE_LIVE_SEARCH_LLM: "${ENABLE_LIVE_SEARCH_LLM:-false}"
+      ENABLE_AI_SEARCH_UNDERSTANDING: "${ENABLE_AI_SEARCH_UNDERSTANDING:-false}"
       EMBEDDING_PROVIDER: ollama
       EMBEDDING_MODEL: nomic-embed-text:latest
       OLLAMA_BASE_URL: http://host.docker.internal:11434

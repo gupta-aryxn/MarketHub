@@ -33,7 +33,6 @@ from app.models import Category, Product, ProductEmbedding, SellerApplication
 from app.schemas import PublicProductItem, SearchProductsResponse
 from app.search.embeddings import (
     BaseEmbeddingProvider,
-    cosine_similarity,
     get_embedding_provider,
 )
 from app.search.meilisearch_client import MEILI_HOST, get_products_index
@@ -337,18 +336,11 @@ class SemanticVectorRetriever:
 
             query = (
                 db.query(
-                    Product,
-                    Category.name.label("category_name"),
-                    SellerApplication.shop_name.label("store_name"),
+                    Product.id,
                     ProductEmbedding.embedding,
                 )
                 .join(Category, Product.category_id == Category.id)
                 .join(ProductEmbedding, Product.id == ProductEmbedding.product_id)
-                .options(selectinload(Product.variants))
-                .outerjoin(
-                    SellerApplication,
-                    (SellerApplication.user_id == Product.seller_id) & (SellerApplication.status == "APPROVED"),
-                )
                 .filter(*public_product_filters())
             )
 
@@ -385,19 +377,65 @@ class SemanticVectorRetriever:
             return []
 
         # 3. Calculate cosine similarity and filter by min_similarity
+        q_dim = len(query_vector)
+        q_floats = [float(v) for v in query_vector]
+        q_norm_sq = sum(v * v for v in q_floats)
+        if q_norm_sq <= 1e-9:
+            return []
+        q_norm = math.sqrt(q_norm_sq)
+
+        scored_ids: list[tuple[int, float]] = []
+        for pid, raw_vec in rows:
+            if not raw_vec or not isinstance(raw_vec, (list, tuple)) or len(raw_vec) != q_dim:
+                continue
+
+            dot_product = 0.0
+            norm_sq2 = 0.0
+            for u, v in zip(q_floats, raw_vec):
+                v_val = float(v)
+                dot_product += u * v_val
+                norm_sq2 += v_val * v_val
+
+            if norm_sq2 <= 1e-9:
+                continue
+
+            sim = max(-1.0, min(1.0, dot_product / (q_norm * math.sqrt(norm_sq2))))
+            if sim >= self.min_similarity:
+                scored_ids.append((pid, sim))
+
+        if not scored_ids:
+            return []
+
+        # Deterministic ranking: highest similarity score first, then product ID
+        scored_ids.sort(key=lambda x: (-x[1], x[0]))
+        top_scored = scored_ids[:limit]
+        sim_by_id = {pid: sim for pid, sim in top_scored}
+        top_ids = [pid for pid, _ in top_scored]
+
+        # 4. Hydrate only the top-K matching products
+        hydrated_rows = (
+            db.query(
+                Product,
+                Category.name.label("category_name"),
+                SellerApplication.shop_name.label("store_name"),
+            )
+            .join(Category, Product.category_id == Category.id)
+            .options(selectinload(Product.variants))
+            .outerjoin(
+                SellerApplication,
+                (SellerApplication.user_id == Product.seller_id) & (SellerApplication.status == "APPROVED"),
+            )
+            .filter(Product.id.in_(top_ids))
+            .all()
+        )
+        row_by_id = {p.id: (p, cat_name, s_name) for p, cat_name, s_name in hydrated_rows}
+
         results: list[tuple[PublicProductItem, float]] = []
-        for p, cat_name, s_name, raw_vec in rows:
-            if not raw_vec or not isinstance(raw_vec, (list, tuple)):
+        for pid in top_ids:
+            row = row_by_id.get(pid)
+            if row is None:
                 continue
-
-            # Check vector dimensionality
-            if len(raw_vec) != len(query_vector):
-                continue
-
-            sim = cosine_similarity(query_vector, raw_vec)
-            if sim < self.min_similarity:
-                continue
-
+            p, cat_name, s_name = row
             stock = effective_product_stock(p)
             is_in_stock = stock > 0
             if stock <= 0:
@@ -422,11 +460,9 @@ class SemanticVectorRetriever:
                 store_name=s_name,
                 created_at=getattr(p, "created_at", None),
             )
-            results.append((item, sim))
+            results.append((item, sim_by_id[pid]))
 
-        # Deterministic ranking: highest similarity score first, then product ID
-        results.sort(key=lambda x: (-x[1], x[0].id))
-        return results[:limit]
+        return results
 
 
 class MeilisearchRetriever:
@@ -1550,7 +1586,9 @@ def search_products(
         limit=limit,
     )
 
-    allow_llm = not suggest
+    allow_llm = (not suggest) and (
+        os.getenv("ENABLE_LIVE_SEARCH_LLM", "false").strip().lower() in ("true", "1", "yes")
+    )
     analysis = analyze_query(q, category_id=category_id, use_ai=True, allow_llm=allow_llm)
 
     ai_intent = getattr(analysis, "ai_intent", None)
