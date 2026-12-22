@@ -3961,7 +3961,7 @@ def update_admin_refund_status(
         status_code=409,
     )
 
-    if payload.status == "PROCESSED":
+    if payload.status == "PROCESSED" and prev_status != "PROCESSED":
         has_gateway_confirmation = bool(
             payload.notes and any(kw in payload.notes.lower() for kw in ["gateway confirmed", "stripe", "razorpay", "dispatched to bank", "txn_", "ref_"])
         )

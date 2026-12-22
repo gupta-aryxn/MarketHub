@@ -216,7 +216,7 @@ def test_workflow_01_and_02_admin_seller_suspension_and_reactivation_storefront_
 def test_workflow_03_seller_refund_inspection_recommendation_no_financial_mutation(alignment_env):
     """Workflow 3:
     Seller submits refund inspection notes and recommendation -> 200 OK response,
-    without changing the financial disbursement status (remains PENDING).
+    without changing the financial disbursement status (remains REQUESTED).
     """
     env = alignment_env
     db = env["db"]
@@ -266,7 +266,7 @@ def test_workflow_03_seller_refund_inspection_recommendation_no_financial_mutati
         buyer_id=env["buyer"].id,
         amount=Decimal("79.99"),
         reason="Left earbud not charging",
-        status="PENDING",
+        status="REQUESTED",
     )
     db.add(ref)
     db.commit()
@@ -280,12 +280,12 @@ def test_workflow_03_seller_refund_inspection_recommendation_no_financial_mutati
     assert patch_res.status_code == 200, patch_res.text
     ref_data = patch_res.json()
 
-    # Verify: Recommendation recorded in notes, but financial status is STILL PENDING
+    # Verify: Recommendation recorded in notes, but financial status is STILL REQUESTED
     assert "[Merchant Recommendation: APPROVED]" in ref_data["notes"]
-    assert ref_data["status"] == "PENDING"
+    assert ref_data["status"] == "REQUESTED"
 
     db.refresh(ref)
-    assert ref.status == "PENDING"
+    assert ref.status == "REQUESTED"
     assert "[Merchant Recommendation: APPROVED]" in ref.notes
 
 
@@ -347,7 +347,7 @@ def test_workflow_04_admin_processes_refund_financial_authorization(alignment_en
         buyer_id=env["buyer"].id,
         amount=Decimal("150.00"),
         reason="Screen malfunction",
-        status="PENDING",
+        status="REQUESTED",
     )
     db.add(ref)
     db.commit()
@@ -774,7 +774,7 @@ def test_workflow_10_seller_data_isolation_and_idor_prevention(alignment_env):
         buyer_id=env["buyer"].id,
         amount=Decimal("99.00"),
         reason="Faulty device refund",
-        status="PENDING",
+        status="REQUESTED",
     )
     inquiry1 = models.SupportQuery(
         seller_id=env["seller1"].id,
