@@ -23,6 +23,9 @@ meilisearch>=0.31.0
 httpx>=0.27.0
 requests>=2.32.0
 
+# Redis (Caching, Rate Limiting & SSE Pub/Sub)
+redis>=5.0.0
+
 # LLM & AI integrations
 groq>=0.11.0
 sentence-transformers>=3.0.0

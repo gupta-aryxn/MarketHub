@@ -64,6 +64,7 @@ from app.search import search_sync
 from app.services.cart_service import (
     get_or_create_cart,
 )
+from app.services.event_bus import emit_after_commit, order_channel, seller_channel
 from app.services.offer_service import get_effective_pricing
 from app.services.order_service import (
     _restore_order_item_inventory,
@@ -581,6 +582,10 @@ def create_customer_order(
     for product_id in sorted(changed_product_ids):
         search_sync.enqueue_product_sync(db, product_id)
 
+    emit_after_commit(db, order_channel(new_order.id), "order.updated", new_order.id, {"status": new_order.status})
+    for s_id, it_count in seller_item_counts.items():
+        emit_after_commit(db, seller_channel(s_id), "order.item_updated", new_order.id, {"item_count": it_count})
+
     if idem_key_str and request_hash:
         response_obj = format_order_response(new_order, db)
         db.add(
@@ -831,6 +836,9 @@ def cancel_buyer_order(
                 )
     for product_id in sorted(changed_product_ids):
         search_sync.enqueue_product_sync(db, product_id)
+    emit_after_commit(db, order_channel(order.id), "order.updated", order.id, {"status": order.status})
+    for s_id in seller_cancelled_items_map:
+        emit_after_commit(db, seller_channel(s_id), "order.item_updated", order.id, {"status": "CANCELLED"})
     db.commit()
     db.refresh(order)
 

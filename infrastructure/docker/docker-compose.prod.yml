@@ -52,6 +52,24 @@ services:
       - markethub-network-prod
 
   # ----------------------------------------------------------------------------
+  # 2b. Redis 7 (Private Cache, Rate Limiting & SSE Pub/Sub)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: markethub-redis-prod
+    restart: always
+    volumes:
+      - redis_data_prod:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - markethub-network-prod
+
+  # ----------------------------------------------------------------------------
   # 3. FastAPI Backend (Production Worker Architecture)
   # ----------------------------------------------------------------------------
   backend:
@@ -65,6 +83,8 @@ services:
         condition: service_healthy
       meilisearch:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - ../../backend/.env
     environment:
@@ -72,6 +92,8 @@ services:
       MEILI_HOST: http://meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
       MEILI_INDEX: ${MEILI_INDEX:-products}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_ENABLED: "${REDIS_ENABLED:-true}"
       ENABLE_MEILISEARCH_AUTO_INIT: "true"
       ENABLE_SEMANTIC_SEARCH: "true"
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
@@ -123,6 +145,8 @@ services:
         condition: service_healthy
       meilisearch:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - ../../backend/.env
     environment:
@@ -130,6 +154,8 @@ services:
       MEILI_HOST: http://meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
       MEILI_INDEX: ${MEILI_INDEX:-products}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      REDIS_ENABLED: "${REDIS_ENABLED:-true}"
       ENABLE_SEMANTIC_SEARCH: "true"
       EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text:latest}
@@ -195,5 +221,7 @@ volumes:
     name: markethub_postgres_data_prod
   meilisearch_data_prod:
     name: markethub_meilisearch_data_prod
+  redis_data_prod:
+    name: markethub_redis_data_prod
   uploads_data_prod:
     name: markethub_uploads_data_prod

@@ -15,6 +15,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_get_json, cache_set_json, invalidate_public_catalog_caches
 from app.core.dependencies import get_current_admin, get_optional_current_user, record_admin_audit
 from app.db.session import get_db
 from app.models.user import User
@@ -33,14 +34,27 @@ def get_public_homepage(
     if isinstance(current_user, Session):
         db = current_user
         current_user = None
-    sections = get_automatic_homepage_sections(db, current_user_id=current_user.id if current_user else None)
     now = datetime.now(timezone.utc)
-    return HomepageConfigResponse(
+    if current_user is None:
+        cached = cache_get_json("mh:homepage:public:v1")
+        if isinstance(cached, dict) and "sections" in cached:
+            return HomepageConfigResponse(
+                sections=cached["sections"],
+                is_published=True,
+                has_unpublished_changes=False,
+                published_at=now,
+            )
+
+    sections = get_automatic_homepage_sections(db, current_user_id=current_user.id if current_user else None)
+    resp = HomepageConfigResponse(
         sections=sections,
         is_published=True,
         has_unpublished_changes=False,
         published_at=now,
     )
+    if current_user is None:
+        cache_set_json("mh:homepage:public:v1", resp.model_dump(mode="json"))
+    return resp
 
 
 @router.get("/api/homepage/rankings/{section_key}")
@@ -60,8 +74,13 @@ def get_homepage_ranking_cache(
     if sec not in ("trending", "popular", "featured"):
         raise HTTPException(status_code=400, detail=f"Invalid ranking section key: {section_key}")
 
+    cache_key = f"mh:homepage:rankings:{sec}:{limit}"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, dict) and "items" in cached:
+        return cached
+
     products = get_cached_ranking_products(db, sec, limit=limit)
-    return {
+    result = {
         "section_key": sec,
         "total": len(products),
         "items": [
@@ -77,6 +96,8 @@ def get_homepage_ranking_cache(
             for p in products
         ],
     }
+    cache_set_json(cache_key, result)
+    return result
 
 
 @router.post("/api/admin/homepage/rankings/refresh")
@@ -100,6 +121,7 @@ def admin_refresh_homepage_rankings(
         request=request,
     )
     db.commit()
+    invalidate_public_catalog_caches()
     return {
         "message": "Storefront ranking caches refreshed successfully.",
         "counts": counts,

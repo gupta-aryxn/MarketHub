@@ -53,6 +53,17 @@ def _record_return_event(
             created_by_user_id=user_id,
         )
     )
+    try:
+        from app.services.event_bus import emit_after_commit, order_channel, seller_channel
+
+        ev_type = "return.tracking_updated" if source == "SHIPROCKET" else "return.updated"
+        payload = {"status": status_text, "source": source}
+        if return_request.seller_id:
+            emit_after_commit(db, seller_channel(return_request.seller_id), ev_type, return_request.id, payload)
+        if return_request.order_item and return_request.order_item.order_id:
+            emit_after_commit(db, order_channel(return_request.order_item.order_id), ev_type, return_request.id, payload)
+    except Exception:
+        pass
 
 
 def _return_payload(
@@ -200,6 +211,18 @@ def create_seller_notification(
         is_read=False,
     )
     db.add(notif)
+    try:
+        from app.services.event_bus import emit_after_commit, seller_channel
+
+        emit_after_commit(
+            db,
+            seller_channel(seller_id),
+            "notification.created",
+            seller_id,
+            {"category": category.upper(), "title": title},
+        )
+    except Exception:
+        pass
     return notif
 
 

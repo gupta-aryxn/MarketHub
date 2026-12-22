@@ -219,6 +219,12 @@ def invalidate_homepage_metadata_cache() -> None:
     _METADATA_CACHE["cat_counts"] = None
     _METADATA_CACHE["store_names"] = None
     _METADATA_CACHE["last_updated"] = 0.0
+    try:
+        from app.core.cache import invalidate_public_catalog_caches
+
+        invalidate_public_catalog_caches()
+    except Exception:
+        pass
 
 
 def _get_cached_homepage_metadata(db: Session) -> tuple[Dict[int, int], Dict[int, str]]:

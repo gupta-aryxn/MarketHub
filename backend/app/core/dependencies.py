@@ -76,10 +76,24 @@ def get_client_ip(request: Request) -> str:
     return str(chain[-1])
 
 
+def get_rate_limit_storage_uri() -> str:
+    """Use Redis for SlowAPI rate-limiting storage when enabled & reachable, else in-memory."""
+    import os
+
+    from app.core.cache import is_redis_available
+    from app.core.config import REDIS_URL
+
+    url = os.getenv("REDIS_URL", REDIS_URL).strip()
+    if url and is_redis_available():
+        return url
+    return "memory://"
+
+
 limiter = Limiter(
     key_func=get_client_ip,
     default_limits=[RATE_LIMIT_DEFAULT],
     enabled=RATELIMIT_ENABLED,
+    storage_uri=get_rate_limit_storage_uri(),
 )
 
 

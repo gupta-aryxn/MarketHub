@@ -15,6 +15,8 @@ import { SellerAnalyticsTab } from '../components/analytics/SellerAnalyticsTab';
 import { SellerActivityHistoryTab } from '../components/analytics/SellerActivityHistoryTab';
 import { SellerNotificationCenter } from '../components/notifications/SellerNotificationCenter';
 import { ThemeToggle } from '../../../shared/components/ThemeToggle';
+import { API_BASE_URL } from '../../../shared/constants/auth';
+import { useServerEvents } from '../../../shared/hooks/useServerEvents';
 
 import type { AuthUser } from '../../../shared/types/auth';
 import type {
@@ -253,6 +255,20 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
       if (!quiet) setIsLoading(false);
     }
   }, []);
+
+  useServerEvents({
+    url: `${API_BASE_URL}/api/seller/events/stream`,
+    enabled: currentUser?.role?.toUpperCase() === 'SELLER',
+    onEvent: (ev) => {
+      if (
+        ev.event === 'notification.created' ||
+        ev.event === 'order.item_updated' ||
+        ev.event === 'return.updated'
+      ) {
+        void loadDashboardData(true);
+      }
+    },
+  });
 
   const loadInventoryPage = useCallback(async (
     page = 1,

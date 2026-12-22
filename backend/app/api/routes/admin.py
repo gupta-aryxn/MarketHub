@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 from sqlalchemy.orm.attributes import flag_modified
 from starlette.requests import Request
 
+from app.core.cache import invalidate_public_catalog_caches
 from app.core.dependencies import (
     _has_product_variants,
     get_current_admin,
@@ -2656,6 +2657,7 @@ def create_admin_category(
         f"Created category '{cat.name}'", request
     )
     db.commit()
+    invalidate_public_catalog_caches()
 
     return {
         "id": cat.id,
@@ -2707,6 +2709,7 @@ def update_admin_category(
     )
     db.commit()
     db.refresh(cat)
+    invalidate_public_catalog_caches()
 
     prod_count = db.query(func.count(Product.id)).filter(Product.category_id == cat.id).scalar() or 0
     return {
@@ -2747,6 +2750,7 @@ def delete_admin_category(
     )
     db.delete(cat)
     db.commit()
+    invalidate_public_catalog_caches()
 
     return {"message": f"Category '{cat_name}' deleted successfully.", "deleted_id": category_id}
 

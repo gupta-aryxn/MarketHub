@@ -7,6 +7,8 @@ import {
   type ReturnVariantOption,
 } from '../../services/orderService'
 import { getToken } from '../../../../shared/services/authService'
+import { API_BASE_URL } from '../../../../shared/constants/auth'
+import { useServerEvents } from '../../../../shared/hooks/useServerEvents'
 import { resolveProductImageUrl } from '../../services/productService'
 import { cartService } from '../../services/cartService'
 import { formatPrice } from '../../../../shared/utils/currency'
@@ -113,6 +115,27 @@ export function BuyerOrdersModal({
       setIsRefreshing(false)
     }
   }, [ordersPageSize])
+
+  const activeStreamOrderId = useMemo(() => {
+    const activeOrder = orders.find(
+      (o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED'
+    )
+    return activeOrder ? activeOrder.id : null
+  }, [orders])
+
+  useServerEvents({
+    url: activeStreamOrderId ? `${API_BASE_URL}/api/orders/${activeStreamOrderId}/events/stream` : null,
+    enabled: isOpen && activeStreamOrderId !== null && !isAuthRequired,
+    onEvent: (ev) => {
+      if (
+        ev.event === 'order.updated' ||
+        ev.event === 'return.updated' ||
+        ev.event === 'return.tracking_updated'
+      ) {
+        void fetchOrdersData()
+      }
+    },
+  })
 
   useEffect(() => {
     if (!isOpen) return

@@ -1107,6 +1107,13 @@ def refresh_homepage_rankings_cache(
         len(featured_ranked),
     )
 
+    try:
+        from app.core.cache import invalidate_public_catalog_caches
+
+        invalidate_public_catalog_caches()
+    except Exception:
+        pass
+
     return {
         "version": new_version,
         "trending_count": trending_count,

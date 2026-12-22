@@ -234,6 +234,17 @@ def shutdown_homepage_ranking_worker():
             logger.warning("Error stopping embedded HomepageRankingWorker: %s", exc)
 
 
+@app.on_event("shutdown")
+def shutdown_redis_pool():
+    """Close shared Redis client pool cleanly on application shutdown."""
+    try:
+        from app.core.cache import close_redis_client
+
+        close_redis_client()
+    except Exception as exc:
+        logger.warning("Error closing Redis client pool: %s", exc)
+
+
 # -----------------------------------------------------------------------------
 # Mount Centralized Domain Routes
 # -----------------------------------------------------------------------------

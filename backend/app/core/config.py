@@ -78,6 +78,15 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 EMBEDDED_WORKERS_ENABLED = os.getenv("EMBEDDED_WORKERS_ENABLED", "true").lower() in ("true", "1", "yes")
 WORKER_HEARTBEAT_FILE = os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/markethub_worker_heartbeat")
 
+# Redis & Caching
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+REDIS_ENABLED = (
+    os.getenv("REDIS_ENABLED", "true" if REDIS_URL else "false").lower() in ("true", "1", "yes")
+    and bool(REDIS_URL)
+    and not bool(os.getenv("TESTING"))
+)
+CACHE_DEFAULT_TTL_SECONDS = int(os.getenv("CACHE_DEFAULT_TTL_SECONDS", "60"))
+
 # Meilisearch
 MEILI_HOST = os.getenv("MEILI_HOST", "http://localhost:7700")
 MEILI_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")

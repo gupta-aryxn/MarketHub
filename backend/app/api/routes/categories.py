@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_get_json, cache_set_json
 from app.db.session import get_db
 from app.models import (
     Category,
@@ -25,6 +26,11 @@ router = APIRouter()
 @router.get("/api/public/categories", response_model=list[CategoryResponse])
 def list_public_categories(db: Session = Depends(get_db)):
     """Public categories catalogue reflecting active merchant products."""
+    cache_key = "mh:categories:public:v1"
+    cached = cache_get_json(cache_key)
+    if isinstance(cached, list):
+        return [CategoryResponse(**item) for item in cached]
+
     categories = (
         db.query(Category)
         .filter(
@@ -63,7 +69,7 @@ def list_public_categories(db: Session = Depends(get_db)):
         .all()
     ) if cat_ids else {}
 
-    return [
+    result = [
         CategoryResponse(
             id=cat.id,
             name=cat.name,
@@ -74,3 +80,5 @@ def list_public_categories(db: Session = Depends(get_db)):
         )
         for cat in categories
     ]
+    cache_set_json(cache_key, [item.model_dump(mode="json") for item in result])
+    return result

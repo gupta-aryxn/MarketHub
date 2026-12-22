@@ -104,6 +104,7 @@ from app.schemas import (
     SellerReviewReplyRequest,
 )
 from app.search import search_sync
+from app.services.event_bus import emit_after_commit, order_channel, seller_channel
 from app.services.order_service import (
     _refresh_order_status,
     _restore_order_item_inventory,
@@ -2650,6 +2651,20 @@ def update_order_fulfillment(
         new_values={"status": target, "tracking": item.tracking_number, "carrier": item.carrier_name},
     )
 
+    emit_after_commit(
+        db,
+        order_channel(order.id),
+        "order.updated",
+        order.id,
+        {"status": order.status, "order_item_id": item.id, "item_status": target},
+    )
+    emit_after_commit(
+        db,
+        seller_channel(seller.seller_id),
+        "order.item_updated",
+        item.id,
+        {"order_id": order.id, "status": target},
+    )
     db.commit()
     db.refresh(item)
 
