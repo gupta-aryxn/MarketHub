@@ -686,3 +686,53 @@ export async function endAdminOffer(
   })
 }
 
+export interface SearchSyncDlqItem {
+  id: number
+  job_id: string
+  product_id: number | null
+  entity_id: number | null
+  action: string
+  event_type: string
+  status: string
+  retry_count: number
+  max_retries: number
+  last_error: string | null
+  failed_at: string | null
+  created_at: string | null
+  next_retry_at: string | null
+}
+
+export interface SearchSyncDlqResponse {
+  items: SearchSyncDlqItem[]
+  total: number
+  page: number
+  limit: number
+  total_pages: number
+  summary: {
+    dead_count: number
+    pending_count: number
+    processing_count: number
+    succeeded_count: number
+  }
+}
+
+export async function getSearchSyncDlq(page = 1, limit = 10): Promise<SearchSyncDlqResponse> {
+  return authFetch<SearchSyncDlqResponse>(ADMIN_ENDPOINTS.SEARCH_SYNC_DLQ(page, limit))
+}
+
+export async function replaySearchSyncDlqEvent(
+  eventId: number
+): Promise<{ message: string; id: number; status: string }> {
+  return authFetch<{ message: string; id: number; status: string }>(
+    ADMIN_ENDPOINTS.SEARCH_SYNC_DLQ_REPLAY(eventId),
+    { method: 'POST' }
+  )
+}
+
+export async function replayAllSearchSyncDlq(): Promise<{ message: string; replayed_count: number }> {
+  return authFetch<{ message: string; replayed_count: number }>(
+    ADMIN_ENDPOINTS.SEARCH_SYNC_DLQ_REPLAY_ALL,
+    { method: 'POST' }
+  )
+}
+

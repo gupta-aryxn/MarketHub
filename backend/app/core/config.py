@@ -78,6 +78,7 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 MEILI_HOST = os.getenv("MEILI_HOST", "http://localhost:7700")
 MEILI_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")
 MEILI_INDEX = os.getenv("MEILI_INDEX", "products")
+SEARCH_SYNC_MAX_RETRIES = int(os.getenv("SEARCH_SYNC_MAX_RETRIES", "5"))
 ENABLE_MEILISEARCH_AUTO_INIT = os.getenv("ENABLE_MEILISEARCH_AUTO_INIT", "true").lower() in ("true", "1", "yes")
 
 # Semantic Search & Embeddings

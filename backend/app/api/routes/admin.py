@@ -56,6 +56,7 @@ from app.models import (
     ReturnPickup,
     ReturnRequest,
     ReturnTrackingEvent,
+    SearchSyncOutbox,
     SellerApplication,
     SellerOffer,
     SupportQuery,
@@ -108,6 +109,11 @@ from app.services.seller_service import (
     _change_replacement_stock,
     _record_return_event,
     create_seller_notification,
+)
+from app.services.state_machine import (
+    RETURN_REQUEST_TRANSITIONS,
+    SELLER_APPLICATION_TRANSITIONS,
+    validate_transition,
 )
 
 
@@ -1013,11 +1019,13 @@ def review_seller_application(
             detail="Seller application not found",
         )
 
-    if application.status != "PENDING":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This application has already been reviewed",
-        )
+    validate_transition(
+        "SellerApplication",
+        application.status,
+        review_data.status,
+        SELLER_APPLICATION_TRANSITIONS,
+        status_code=status.HTTP_409_CONFLICT,
+    )
 
     application.status = review_data.status
     now_utc = datetime.now(timezone.utc)
@@ -3756,6 +3764,13 @@ def update_admin_return_decision(
         raise HTTPException(status_code=404, detail="Return request not found.")
 
     prev_status = ret.status
+    validate_transition(
+        "ReturnRequest",
+        prev_status,
+        payload.status,
+        RETURN_REQUEST_TRANSITIONS,
+        status_code=status.HTTP_409_CONFLICT,
+    )
     ret.status = payload.status
     if payload.seller_notes:
         ret.seller_notes = payload.seller_notes
@@ -4857,4 +4872,151 @@ def end_admin_offer(
     db.commit()
 
     return format_offer_response(offer, now)
+
+
+# -----------------------------------------------------------------------------
+# Search Sync Outbox Dead Letter Queue (DLQ) & Replay Endpoints
+# -----------------------------------------------------------------------------
+
+DEAD_DLQ_STATUSES = ("DEAD", "DEAD_LETTER")
+
+
+@router.get("/api/admin/search-sync/dlq")
+def list_search_sync_dlq(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """List dead-lettered SearchSyncOutbox events with summary counts."""
+    base_query = db.query(SearchSyncOutbox).filter(SearchSyncOutbox.status.in_(DEAD_DLQ_STATUSES))
+    total = base_query.count()
+    rows = (
+        base_query.order_by(SearchSyncOutbox.failed_at.desc().nullslast(), SearchSyncOutbox.id.desc())
+        .offset((page - 1) * limit)
+        .limit(limit)
+        .all()
+    )
+
+    pending_count = db.query(SearchSyncOutbox).filter(SearchSyncOutbox.status == "PENDING").count()
+    processing_count = db.query(SearchSyncOutbox).filter(SearchSyncOutbox.status == "PROCESSING").count()
+    succeeded_count = db.query(SearchSyncOutbox).filter(SearchSyncOutbox.status == "SUCCEEDED").count()
+
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "job_id": row.job_id,
+                "product_id": row.entity_id,
+                "entity_id": row.entity_id,
+                "action": row.action,
+                "event_type": row.action,
+                "status": row.status,
+                "retry_count": row.retry_count,
+                "max_retries": row.max_retries,
+                "last_error": row.last_error,
+                "failed_at": row.failed_at.isoformat() if row.failed_at else None,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "next_retry_at": row.next_retry_at.isoformat() if row.next_retry_at else None,
+            }
+            for row in rows
+        ],
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": max(1, (total + limit - 1) // limit),
+        "summary": {
+            "dead_count": total,
+            "pending_count": pending_count,
+            "processing_count": processing_count,
+            "succeeded_count": succeeded_count,
+        },
+    }
+
+
+@router.post("/api/admin/search-sync/dlq/{event_id}/replay")
+def replay_search_sync_dlq_event(
+    event_id: int,
+    request: Request = None,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Reset a single dead-lettered SearchSyncOutbox event back to PENDING for immediate retry."""
+    row = (
+        db.query(SearchSyncOutbox)
+        .filter(SearchSyncOutbox.id == event_id)
+        .with_for_update()
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Search sync outbox event not found")
+    if row.status not in DEAD_DLQ_STATUSES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Only DEAD outbox events can be replayed (current status: {row.status})",
+        )
+
+    now_utc = datetime.now(timezone.utc)
+    prev_state = {"status": row.status, "retry_count": row.retry_count}
+    row.status = "PENDING"
+    row.retry_count = 0
+    row.next_retry_at = now_utc
+    row.failed_at = None
+    row.completed_at = None
+    row.locked_at = None
+    row.last_error = None
+
+    record_admin_audit(
+        db,
+        current_admin,
+        "REPLAY_SEARCH_SYNC_DLQ",
+        "SEARCH_SYNC_OUTBOX",
+        row.id,
+        prev_state,
+        {"status": "PENDING", "retry_count": 0},
+        f"Replayed dead search sync outbox event #{row.id} (action={row.action}, entity_id={row.entity_id})",
+        request,
+    )
+    db.commit()
+    return {"message": "Search sync event re-queued for processing", "id": row.id, "status": row.status}
+
+
+@router.post("/api/admin/search-sync/dlq/replay-all")
+def replay_all_search_sync_dlq_events(
+    request: Request = None,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Bulk reset all DEAD SearchSyncOutbox events back to PENDING for immediate retry."""
+    dead_rows = (
+        db.query(SearchSyncOutbox)
+        .filter(SearchSyncOutbox.status.in_(DEAD_DLQ_STATUSES))
+        .with_for_update()
+        .all()
+    )
+    now_utc = datetime.now(timezone.utc)
+    replayed_ids = []
+    for row in dead_rows:
+        row.status = "PENDING"
+        row.retry_count = 0
+        row.next_retry_at = now_utc
+        row.failed_at = None
+        row.completed_at = None
+        row.locked_at = None
+        row.last_error = None
+        replayed_ids.append(row.id)
+
+    record_admin_audit(
+        db,
+        current_admin,
+        "REPLAY_ALL_SEARCH_SYNC_DLQ",
+        "SEARCH_SYNC_OUTBOX",
+        None,
+        {"dead_count": len(replayed_ids)},
+        {"replayed_count": len(replayed_ids), "event_ids": replayed_ids[:50]},
+        f"Bulk replayed {len(replayed_ids)} dead search sync outbox event(s)",
+        request,
+    )
+    db.commit()
+    return {"message": f"Re-queued {len(replayed_ids)} dead search sync event(s)", "replayed_count": len(replayed_ids)}
 

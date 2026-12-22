@@ -19,6 +19,10 @@ from app.services.seller_service import (
     PICKUP_STATUS_TRANSITIONS,
     _record_return_event,
 )
+from app.services.state_machine import (
+    RETURN_REQUEST_TRANSITIONS,
+    validate_transition,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,9 +106,25 @@ def shiprocket_return_tracking_webhook(
         pickup.provider_awb = payload.awb
         pickup.tracking_number = payload.awb
     if mapped_status == "DELIVERED_TO_SELLER":
+        validate_transition(
+            "ReturnRequest",
+            ret.status,
+            "RECEIVED",
+            RETURN_REQUEST_TRANSITIONS,
+            allow_same_state=True,
+            status_code=409,
+        )
         pickup.received_at = datetime.now(timezone.utc)
         ret.status = "RECEIVED"
     elif mapped_status not in ("FAILED", "CANCELLED"):
+        validate_transition(
+            "ReturnRequest",
+            ret.status,
+            "PICKUP_IN_PROGRESS",
+            RETURN_REQUEST_TRANSITIONS,
+            allow_same_state=True,
+            status_code=409,
+        )
         ret.status = "PICKUP_IN_PROGRESS"
     _record_return_event(
         db,

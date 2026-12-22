@@ -66,6 +66,84 @@ export function AdminNotificationMonitoring({ onRefreshParent }: AdminNotificati
   const [retryingKey, setRetryingKey] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
 
+  // Search Sync Outbox DLQ State
+  const [dlqData, setDlqData] = useState<adminService.SearchSyncDlqResponse | null>(null)
+  const [dlqLoading, setDlqLoading] = useState(true)
+  const [dlqError, setDlqError] = useState<string | null>(null)
+  const [dlqPage, setDlqPage] = useState(1)
+  const [dlqNotice, setDlqNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+  const [replayingId, setReplayingId] = useState<number | 'ALL' | null>(null)
+
+  const refreshDlq = useCallback(async (pageNum = dlqPage) => {
+    setDlqLoading(true)
+    setDlqError(null)
+    try {
+      const res = await adminService.getSearchSyncDlq(pageNum, 10)
+      setDlqData(res)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load Search Sync DLQ.'
+      setDlqError(msg)
+    } finally {
+      setDlqLoading(false)
+    }
+  }, [dlqPage])
+
+  useEffect(() => {
+    let ignore = false
+    const loadDlq = async () => {
+      try {
+        const res = await adminService.getSearchSyncDlq(dlqPage, 10)
+        if (!ignore) {
+          setDlqData(res)
+          setDlqError(null)
+        }
+      } catch (err) {
+        if (!ignore) {
+          setDlqError(err instanceof Error ? err.message : 'Failed to load Search Sync DLQ.')
+        }
+      } finally {
+        if (!ignore) {
+          setDlqLoading(false)
+        }
+      }
+    }
+    void loadDlq()
+    return () => {
+      ignore = true
+    }
+  }, [dlqPage])
+
+  const handleReplayDlqEvent = async (eventId: number) => {
+    if (replayingId !== null) return
+    setReplayingId(eventId)
+    setDlqNotice(null)
+    try {
+      const res = await adminService.replaySearchSyncDlqEvent(eventId)
+      setDlqNotice({ type: 'success', message: res.message })
+      await refreshDlq(dlqPage)
+    } catch (err) {
+      setDlqNotice({ type: 'error', message: err instanceof Error ? err.message : 'Replay failed.' })
+    } finally {
+      setReplayingId(null)
+    }
+  }
+
+  const handleReplayAllDlq = async () => {
+    if (replayingId !== null) return
+    setReplayingId('ALL')
+    setDlqNotice(null)
+    try {
+      const res = await adminService.replayAllSearchSyncDlq()
+      setDlqNotice({ type: 'success', message: res.message })
+      await refreshDlq(1)
+      setDlqPage(1)
+    } catch (err) {
+      setDlqNotice({ type: 'error', message: err instanceof Error ? err.message : 'Bulk replay failed.' })
+    } finally {
+      setReplayingId(null)
+    }
+  }
+
   const refresh = useCallback(async (filter: 'ALL' | 'FAILED' | 'PENDING', sPage = sellerPage, supPage = supportPage) => {
     setIsLoading(true)
     setFetchError(null)
@@ -580,6 +658,187 @@ export function AdminNotificationMonitoring({ onRefreshParent }: AdminNotificati
           })()}
         </div>
       )}
+
+      {/* Search Sync Outbox Dead Letter Queue (DLQ) Panel */}
+      <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-color)' }}>
+        <div className="admin-card-header" style={{ alignItems: 'flex-start', paddingLeft: 0, paddingRight: 0 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+              <h3 className="admin-card-title" style={{ margin: 0 }}>
+                Search Sync Outbox DLQ
+              </h3>
+              {(dlqData?.summary.dead_count ?? 0) > 0 ? (
+                <span
+                  style={{
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    color: 'var(--status-danger-text)',
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '12px',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  {dlqData?.summary.dead_count} Dead Event{(dlqData?.summary.dead_count ?? 0) > 1 ? 's' : ''}
+                </span>
+              ) : (
+                <span
+                  style={{
+                    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                    color: 'var(--status-success-text)',
+                    padding: '0.2rem 0.6rem',
+                    borderRadius: '12px',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  ✓ Queue Clear
+                </span>
+              )}
+              {dlqData && (
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  Pending: {dlqData.summary.pending_count} · Processing: {dlqData.summary.processing_count} · Succeeded: {dlqData.summary.succeeded_count}
+                </span>
+              )}
+            </div>
+            <p className="admin-card-subtitle" style={{ marginTop: '0.25rem' }}>
+              Dead-lettered Meilisearch synchronization jobs that exceeded max retries. Replay individual jobs or all dead events.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <button
+              type="button"
+              className="admin-btn-secondary"
+              onClick={() => void refreshDlq(dlqPage)}
+              disabled={dlqLoading}
+              style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem', height: '32px' }}
+            >
+              {dlqLoading ? 'Refreshing...' : '↻ Refresh DLQ'}
+            </button>
+            <button
+              type="button"
+              className="admin-btn-primary"
+              onClick={() => void handleReplayAllDlq()}
+              disabled={replayingId !== null || (dlqData?.summary.dead_count ?? 0) === 0}
+              style={{ fontSize: '0.78rem', padding: '0.35rem 0.85rem', height: '32px' }}
+            >
+              {replayingId === 'ALL' ? 'Replaying All...' : 'Replay All'}
+            </button>
+          </div>
+        </div>
+
+        {dlqNotice && (
+          <AdminNotification
+            message={dlqNotice.message}
+            type={dlqNotice.type}
+            onClose={() => setDlqNotice(null)}
+          />
+        )}
+
+        {dlqError ? (
+          <div style={{ color: 'var(--status-danger-text)', fontSize: '0.84rem', padding: '0.75rem 0' }}>
+            {dlqError}
+          </div>
+        ) : dlqLoading && !dlqData ? (
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', padding: '0.75rem 0' }}>
+            Loading Search Sync DLQ...
+          </div>
+        ) : !dlqData || dlqData.items.length === 0 ? (
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', padding: '0.75rem 0' }}>
+            No dead search sync events in the DLQ.
+          </div>
+        ) : (
+          <>
+            <div className="admin-table-wrapper">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Action</th>
+                    <th>Entity / Product ID</th>
+                    <th>Retries</th>
+                    <th>Last Error</th>
+                    <th>Failed At</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dlqData.items.map((item) => (
+                    <tr key={item.id}>
+                      <td style={{ fontWeight: 600 }}>#{item.id}</td>
+                      <td>
+                        <span className="admin-badge admin-badge-neutral">{item.action}</span>
+                      </td>
+                      <td>{item.product_id ?? '—'}</td>
+                      <td>
+                        {item.retry_count}/{item.max_retries}
+                      </td>
+                      <td>
+                        <div
+                          style={{
+                            fontSize: '0.76rem',
+                            color: 'var(--text-secondary)',
+                            maxWidth: '280px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={item.last_error || 'No error recorded'}
+                        >
+                          {item.last_error || '—'}
+                        </div>
+                      </td>
+                      <td style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        {item.failed_at ? new Date(item.failed_at).toLocaleString() : '—'}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="admin-btn-secondary"
+                          onClick={() => void handleReplayDlqEvent(item.id)}
+                          disabled={replayingId !== null}
+                          style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem', height: '28px' }}
+                        >
+                          {replayingId === item.id ? 'Replaying...' : 'Replay'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {dlqData.total_pages > 1 && (
+              <div className="admin-pagination" style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="admin-pagination-info">
+                  Total {dlqData.total} dead events
+                </div>
+                <div className="admin-pagination-controls" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <button
+                    type="button"
+                    className="admin-pagination-btn"
+                    onClick={() => setDlqPage((p) => Math.max(1, p - 1))}
+                    disabled={dlqPage <= 1 || dlqLoading}
+                  >
+                    ← Previous
+                  </button>
+                  <span className="admin-pagination-current" style={{ fontWeight: 600, fontSize: '0.82rem' }}>
+                    Page {dlqPage} of {dlqData.total_pages}
+                  </span>
+                  <button
+                    type="button"
+                    className="admin-pagination-btn"
+                    onClick={() => setDlqPage((p) => Math.min(dlqData.total_pages, p + 1))}
+                    disabled={dlqPage >= dlqData.total_pages || dlqLoading}
+                  >
+                    Next →
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

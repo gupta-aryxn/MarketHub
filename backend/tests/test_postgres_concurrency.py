@@ -526,7 +526,7 @@ def test_abandoned_job_moves_to_dead_letter_when_max_retries_exceeded(pg_session
 
     verify_db = pg_session_factory()
     dead = verify_db.query(SearchSyncOutbox).filter(SearchSyncOutbox.id == j_id).first()
-    assert dead.status == "DEAD_LETTER"
+    assert dead.status == "DEAD"
     assert dead.retry_count == 5
     assert "max retries" in dead.last_error.lower()
     verify_db.close()

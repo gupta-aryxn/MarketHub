@@ -535,6 +535,13 @@ export const ADMIN_ENDPOINTS = {
   PAUSE_OFFER: (id: number) => `${API_BASE_URL}/api/admin/offers/${id}/pause`,
   RESUME_OFFER: (id: number) => `${API_BASE_URL}/api/admin/offers/${id}/resume`,
   END_OFFER: (id: number) => `${API_BASE_URL}/api/admin/offers/${id}/end`,
+
+  // Search Sync Outbox DLQ
+  SEARCH_SYNC_DLQ: (page = 1, limit = 10) =>
+    `${API_BASE_URL}/api/admin/search-sync/dlq?page=${page}&limit=${limit}`,
+  SEARCH_SYNC_DLQ_REPLAY: (eventId: number) =>
+    `${API_BASE_URL}/api/admin/search-sync/dlq/${eventId}/replay`,
+  SEARCH_SYNC_DLQ_REPLAY_ALL: `${API_BASE_URL}/api/admin/search-sync/dlq/replay-all`,
 } as const
 
 export const ADDRESS_ENDPOINTS = {

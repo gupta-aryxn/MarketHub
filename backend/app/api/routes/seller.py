@@ -115,6 +115,12 @@ from app.services.product_service import (
 from app.services.seller_service import (
     log_seller_activity,
 )
+from app.services.state_machine import (
+    ORDER_ITEM_TRANSITIONS,
+    RETURN_REQUEST_TRANSITIONS,
+    SELLER_APPLICATION_TRANSITIONS,
+    validate_transition,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +281,13 @@ def register_seller(
         user.role = "SELLER"
 
     if latest_app and latest_app.status == "DRAFT":
+        validate_transition(
+            "SellerApplication",
+            latest_app.status,
+            "PENDING",
+            SELLER_APPLICATION_TRANSITIONS,
+            status_code=status.HTTP_409_CONFLICT,
+        )
         new_app = latest_app
         new_app.shop_name = clean_shop_name
         new_app.status = "PENDING"
@@ -2534,24 +2547,17 @@ def update_order_fulfillment(
             detail="Order item not found or does not belong to your shop",
         )
 
-    # Valid status transitions check
-    valid_transitions = {
-        "PENDING": ["PROCESSING", "CANCELLED"],
-        "PROCESSING": ["READY_TO_SHIP", "SHIPPED", "CANCELLED"],
-        "READY_TO_SHIP": ["SHIPPED", "CANCELLED"],
-        "SHIPPED": ["DELIVERED"],
-        "DELIVERED": [],
-        "CANCELLED": [],
-    }
-
     target = fulfillment_data.fulfillment_status
     current = item.fulfillment_status
 
-    if target != current and target not in valid_transitions.get(current, []):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid fulfillment transition from {current} to {target}",
-        )
+    validate_transition(
+        "OrderItem",
+        current,
+        target,
+        ORDER_ITEM_TRANSITIONS,
+        allow_same_state=True,
+        status_code=status.HTTP_400_BAD_REQUEST,
+    )
 
     order = (
         db.query(Order)
@@ -2577,11 +2583,14 @@ def update_order_fulfillment(
     if not item:
         raise HTTPException(status_code=404, detail="Order item not found")
     current = item.fulfillment_status
-    if target != current and target not in valid_transitions.get(current, []):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid fulfillment transition from {current} to {target}",
-        )
+    validate_transition(
+        "OrderItem",
+        current,
+        target,
+        ORDER_ITEM_TRANSITIONS,
+        allow_same_state=True,
+        status_code=status.HTTP_400_BAD_REQUEST,
+    )
 
     sync_product_id = None
     is_cancelled_transition = (target == "CANCELLED" and current != "CANCELLED")
@@ -2797,8 +2806,13 @@ def review_return_request(
             detail="Return request not found or does not belong to your shop",
         )
 
-    if ret.status != "PENDING":
-        raise HTTPException(status_code=409, detail="Only pending requests can be reviewed")
+    validate_transition(
+        "ReturnRequest",
+        ret.status,
+        decision.status,
+        RETURN_REQUEST_TRANSITIONS,
+        status_code=409,
+    )
     if decision.status == "REJECTED" and not (decision.seller_notes or "").strip():
         raise HTTPException(status_code=422, detail="A rejection note is required")
 
@@ -3062,11 +3076,35 @@ def update_return_pickup_status(
     if payload.status == "PICKED_UP":
         pickup.picked_up_at = datetime.now(timezone.utc)
     if payload.status == "DELIVERED_TO_SELLER":
+        validate_transition(
+            "ReturnRequest",
+            ret.status,
+            "RECEIVED",
+            RETURN_REQUEST_TRANSITIONS,
+            allow_same_state=True,
+            status_code=409,
+        )
         pickup.received_at = datetime.now(timezone.utc)
         ret.status = "RECEIVED"
     elif payload.status == "CANCELLED":
+        validate_transition(
+            "ReturnRequest",
+            ret.status,
+            "CANCELLED",
+            RETURN_REQUEST_TRANSITIONS,
+            allow_same_state=True,
+            status_code=409,
+        )
         ret.status = "CANCELLED"
     elif payload.status not in ("FAILED", "CANCELLED"):
+        validate_transition(
+            "ReturnRequest",
+            ret.status,
+            "PICKUP_IN_PROGRESS",
+            RETURN_REQUEST_TRANSITIONS,
+            allow_same_state=True,
+            status_code=409,
+        )
         ret.status = "PICKUP_IN_PROGRESS"
     description = (payload.description or "").strip() or f"Pickup status updated to {payload.status}."
     _record_return_event(
@@ -3171,6 +3209,7 @@ def inspect_returned_item(
     prev_status = ret.status
 
     try:
+        validate_transition("ReturnRequest", ret.status, "INSPECTION", RETURN_REQUEST_TRANSITIONS, status_code=409)
         ret.status = "INSPECTION"
         _record_return_event(db, ret, "INSPECTION", "Seller inspection started.", seller.seller_id)
         ret.inspection_passed = payload.passed
@@ -3178,6 +3217,7 @@ def inspect_returned_item(
         if payload.passed:
             if ret.request_type in ("RETURN", "EXCHANGE"):
                 _change_replacement_stock(db, ret, item, ret.quantity, returning_original=True)
+            validate_transition("ReturnRequest", ret.status, "APPROVED", RETURN_REQUEST_TRANSITIONS, status_code=409)
             ret.status = "APPROVED"
             refund_amount = Decimal("0.00")
             refund_reason = ""
@@ -3214,6 +3254,7 @@ def inspect_returned_item(
             if ret.inventory_reserved:
                 _change_replacement_stock(db, ret, item, ret.quantity)
                 ret.inventory_reserved = False
+            validate_transition("ReturnRequest", ret.status, "REJECTED", RETURN_REQUEST_TRANSITIONS, status_code=409)
             ret.status = "REJECTED"
             ret.seller_notes = f"Inspection failed: {payload.notes.strip()}"
             _record_return_event(db, ret, "INSPECTION_FAILED", payload.notes.strip(), seller.seller_id)

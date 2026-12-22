@@ -39,6 +39,7 @@ if _CURRENT_DIR not in sys.path:
 from sqlalchemy import or_  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.core.config import SEARCH_SYNC_MAX_RETRIES  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.models import Product, SearchSyncOutbox  # noqa: E402
 from app.search.meilisearch_client import (  # noqa: E402
@@ -117,14 +118,17 @@ class SearchSyncWorker:
             job.locked_at = None
             job.updated_at = datetime.now(timezone.utc)
 
-            if job.retry_count >= job.max_retries:
-                job.status = "DEAD_LETTER"
-                job.completed_at = datetime.now(timezone.utc)
+            max_retries_limit = min(job.max_retries, SEARCH_SYNC_MAX_RETRIES) if job.max_retries else SEARCH_SYNC_MAX_RETRIES
+            if job.retry_count >= max_retries_limit:
+                now_ts = datetime.now(timezone.utc)
+                job.status = "DEAD"
+                job.failed_at = now_ts
+                job.completed_at = now_ts
                 job.last_error = (
-                    f"Recovered from abandoned worker lock; reached max retries ({job.max_retries})."
+                    f"Recovered from abandoned worker lock; reached max retries ({max_retries_limit})."
                 )
                 logger.error(
-                    "Job %s (#%d) abandoned and moved to DEAD_LETTER (exceeded max retries).",
+                    "Job %s (#%d) abandoned and moved to DEAD (exceeded max retries).",
                     job.job_id,
                     job.id,
                 )
@@ -304,14 +308,17 @@ class SearchSyncWorker:
         job.updated_at = datetime.now(timezone.utc)
         job.last_error = sanitize_error(str(exc))
 
-        if job.retry_count >= job.max_retries:
-            job.status = "DEAD_LETTER"
-            job.completed_at = datetime.now(timezone.utc)
+        max_retries_limit = min(job.max_retries, SEARCH_SYNC_MAX_RETRIES) if job.max_retries else SEARCH_SYNC_MAX_RETRIES
+        if job.retry_count >= max_retries_limit:
+            now_ts = datetime.now(timezone.utc)
+            job.status = "DEAD"
+            job.failed_at = now_ts
+            job.completed_at = now_ts
             logger.error(
-                "Outbox job %s (#%d) reached max retries (%d). Moved to DEAD_LETTER: %s",
+                "Outbox job %s (#%d) reached max retries (%d). Moved to DEAD: %s",
                 job.job_id,
                 job.id,
-                job.max_retries,
+                max_retries_limit,
                 exc,
             )
         else:

@@ -233,6 +233,7 @@ class SearchSyncOutbox(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
     next_retry_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
     locked_at = Column(DateTime(timezone=True), nullable=True)
+    failed_at = Column(DateTime(timezone=True), nullable=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (

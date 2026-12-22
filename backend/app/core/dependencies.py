@@ -373,7 +373,7 @@ def _sellable_products_query(db: Session):
 def _get_sellable_product(db: Session, product_id: int, *, for_update: bool = False) -> Optional[Product]:
     query = _sellable_products_query(db).filter(Product.id == product_id)
     if for_update:
-        query = query.with_for_update()
+        query = query.with_for_update(of=Product)
     return query.first()
 
 
@@ -384,9 +384,14 @@ def _has_product_variants(db: Session, product_id: int, active_only: bool = True
     return query.first() is not None
 
 
-def _get_default_variant(db: Session, product_id: int) -> Optional[ProductVariant]:
+def _get_default_variant(
+    db: Session,
+    product_id: int,
+    *,
+    for_update: bool = False,
+) -> Optional[ProductVariant]:
     """Return the first active in-stock variant, or the first active variant if none in stock."""
-    var = (
+    query = (
         db.query(ProductVariant)
         .filter(
             ProductVariant.product_id == product_id,
@@ -394,16 +399,20 @@ def _get_default_variant(db: Session, product_id: int) -> Optional[ProductVarian
             ProductVariant.stock_quantity > 0,
         )
         .order_by(ProductVariant.id.asc())
-        .first()
     )
+    if for_update:
+        query = query.with_for_update()
+    var = query.first()
     if var:
         return var
-    return (
+    fallback_query = (
         db.query(ProductVariant)
         .filter(
             ProductVariant.product_id == product_id,
             ProductVariant.is_active.is_(True),
         )
         .order_by(ProductVariant.id.asc())
-        .first()
     )
+    if for_update:
+        fallback_query = fallback_query.with_for_update()
+    return fallback_query.first()

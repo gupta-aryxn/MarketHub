@@ -19,6 +19,7 @@ from app.models.homepage import (
     HomepageRankingsCache,
 )
 from app.models.order import (
+    IdempotencyKey,
     Order,
     OrderItem,
     RefundRequest,
@@ -84,6 +85,7 @@ __all__ = [
     "ProductEmbedding",
     "SearchSyncOutbox",
     "ProductEnrichmentDraft",
+    "IdempotencyKey",
     "Order",
     "OrderItem",
     "ReturnRequest",

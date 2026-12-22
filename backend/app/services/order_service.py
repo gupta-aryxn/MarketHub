@@ -1,5 +1,7 @@
 """Order processing, inventory restoration, and fulfillment response formatting."""
 
+import hashlib
+import json
 from decimal import Decimal
 
 from fastapi import HTTPException
@@ -11,6 +13,55 @@ from app.models.product import InventoryAdjustment, Product, ProductVariant
 from app.models.user import SellerApplication
 from app.schemas.order import OrderItemPublic, OrderResponse, OrderSellerFulfillmentGroup
 from app.services.product_service import _sync_parent_stock_from_variants
+
+
+def compute_checkout_request_hash(
+    payload_dict: dict,
+    cart_items: list[tuple[int, int | None, int]] | None = None,
+) -> str:
+    """Compute a canonical SHA-256 hash of the checkout request payload and cart items."""
+    canonical: dict = {k: v for k, v in payload_dict.items() if k != "idempotency_key"}
+    if cart_items is not None:
+        canonical["_cart_items"] = sorted(
+            [(int(pid), int(vid) if vid is not None else None, int(qty)) for pid, vid, qty in cart_items],
+            key=lambda x: (x[0], x[1] or 0, x[2]),
+        )
+    serialized = json.dumps(canonical, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def lock_products_and_variants_ordered(
+    db: Session,
+    product_ids: list[int] | set[int],
+    variant_ids: list[int | None] | set[int | None] = (),
+) -> tuple[dict[int, Product], dict[int, ProductVariant]]:
+    """Lock Product and ProductVariant rows in deterministic ascending ID order to prevent deadlocks."""
+    sorted_pids = sorted({int(pid) for pid in product_ids if pid is not None})
+    sorted_vids = sorted({int(vid) for vid in variant_ids if vid is not None})
+
+    products_by_id: dict[int, Product] = {}
+    if sorted_pids:
+        locked_products = (
+            db.query(Product)
+            .filter(Product.id.in_(sorted_pids))
+            .order_by(Product.id.asc())
+            .with_for_update()
+            .all()
+        )
+        products_by_id = {p.id: p for p in locked_products}
+
+    variants_by_id: dict[int, ProductVariant] = {}
+    if sorted_vids:
+        locked_variants = (
+            db.query(ProductVariant)
+            .filter(ProductVariant.id.in_(sorted_vids))
+            .order_by(ProductVariant.id.asc())
+            .with_for_update()
+            .all()
+        )
+        variants_by_id = {v.id: v for v in locked_variants}
+
+    return products_by_id, variants_by_id
 
 
 def _restore_order_item_inventory(

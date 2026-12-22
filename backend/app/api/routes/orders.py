@@ -37,6 +37,7 @@ from app.integrations.notifications import (
 )
 from app.models import (
     CartItem,
+    IdempotencyKey,
     InventoryAdjustment,
     Order,
     OrderItem,
@@ -66,6 +67,8 @@ from app.services.cart_service import (
 from app.services.offer_service import get_effective_pricing
 from app.services.order_service import (
     _restore_order_item_inventory,
+    compute_checkout_request_hash,
+    lock_products_and_variants_ordered,
 )
 from app.services.product_service import (
     _sync_parent_stock_from_variants,
@@ -77,6 +80,10 @@ from app.services.seller_service import (
     _serialize_return,
     create_seller_notification,
     log_seller_activity,
+)
+from app.services.state_machine import (
+    ORDER_ITEM_TRANSITIONS,
+    validate_transition,
 )
 
 logger = logging.getLogger(__name__)
@@ -238,15 +245,56 @@ def create_customer_order(
 
     header_idem = idempotency_key if isinstance(idempotency_key, str) else ""
     raw_idem_key = (header_idem or payload.idempotency_key or "").strip()
+    idem_key_str = raw_idem_key[:128] if raw_idem_key else None
     scoped_idem_key = f"{current_user.id}:{raw_idem_key}"[:128] if raw_idem_key else None
-    if scoped_idem_key:
-        existing_order = (
-            db.query(Order)
-            .filter(Order.idempotency_key == scoped_idem_key, Order.buyer_id == current_user.id)
+    now = datetime.now(timezone.utc)
+    request_hash: str | None = None
+
+    cart = None
+    cart_items_for_hash: list[tuple[int, int | None, int]] | None = None
+    if payload.direct_buy_item is None:
+        cart = get_or_create_cart(current_user.id, db)
+        if cart.items:
+            cart_items_for_hash = [(ci.product_id, ci.variant_id, ci.quantity) for ci in cart.items]
+
+    if idem_key_str:
+        existing_idem = (
+            db.query(IdempotencyKey)
+            .filter(
+                IdempotencyKey.user_id == current_user.id,
+                IdempotencyKey.idempotency_key == idem_key_str,
+            )
             .first()
         )
-        if existing_order:
-            return format_order_response(existing_order, db)
+        if existing_idem:
+            exp = existing_idem.expires_at
+            if exp and exp.tzinfo is None:
+                exp = exp.replace(tzinfo=timezone.utc)
+            if exp and exp <= now:
+                db.delete(existing_idem)
+                db.flush()
+            else:
+                replay_cart_items = cart_items_for_hash
+                if payload.direct_buy_item is None and replay_cart_items is None and existing_idem.order:
+                    replay_cart_items = [
+                        (oi.product_id, oi.variant_id, oi.quantity)
+                        for oi in existing_idem.order.items
+                    ]
+                request_hash = compute_checkout_request_hash(
+                    payload.model_dump(mode="json"),
+                    cart_items=replay_cart_items,
+                )
+                if existing_idem.request_hash != request_hash:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Idempotency-Key was already used with a different checkout payload.",
+                    )
+                return OrderResponse.model_validate(existing_idem.response_body)
+
+        request_hash = compute_checkout_request_hash(
+            payload.model_dump(mode="json"),
+            cart_items=cart_items_for_hash,
+        )
 
     # 1. Resolve Shipping Address
     formatted_address = ""
@@ -299,43 +347,55 @@ def create_customer_order(
             (payload.direct_buy_item.product_id, payload.direct_buy_item.variant_id, payload.direct_buy_item.quantity)
         )
     else:
-        cart = get_or_create_cart(current_user.id, db)
+        if cart is None:
+            cart = get_or_create_cart(current_user.id, db)
         if not cart.items:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Your shopping cart is empty")
         for ci in cart.items:
             items_to_process.append((ci.product_id, ci.variant_id, ci.quantity))
         from_cart = True
 
-    items_to_process.sort(key=lambda item: (item[0], item[1] or 0))
-
-    # 3. Lock eligible products and variants & Validate Inventory.
-    now = datetime.now(timezone.utc)
-    order_line_items_data: list[dict[str, Any]] = []
-    grand_subtotal = Decimal("0.00")
-
+    # Deduplicate identical (product_id, variant_id) pairs and sort deterministically
+    aggregated_quantities: dict[tuple[int, int | None], int] = {}
     for pid, vid, qty in items_to_process:
+        key = (pid, vid)
+        aggregated_quantities[key] = aggregated_quantities.get(key, 0) + qty
+    items_to_process = [
+        (pid, vid, qty)
+        for (pid, vid), qty in sorted(aggregated_quantities.items(), key=lambda entry: (entry[0][0], entry[0][1] or 0))
+    ]
+
+    # 3. Lock eligible products first (sorted by product_id asc), then variants (sorted by variant_id asc)
+    now = datetime.now(timezone.utc)
+    distinct_product_ids = sorted({pid for pid, _, _ in items_to_process})
+    locked_products: dict[int, Product] = {}
+    for pid in distinct_product_ids:
         prod = _get_sellable_product(db, pid, for_update=True)
         if not prod:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Product #{pid} is unavailable for purchase")
-
         if prod.seller_id == current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Sellers are prohibited from purchasing their own products ({prod.name}).",
             )
+        locked_products[pid] = prod
+
+    explicit_variant_ids = sorted({vid for _, vid, _ in items_to_process if vid is not None})
+    _, locked_variants = lock_products_and_variants_ordered(db, [], explicit_variant_ids)
+
+    order_line_items_data: list[dict[str, Any]] = []
+    grand_subtotal = Decimal("0.00")
+
+    for pid, vid, qty in items_to_process:
+        prod = locked_products[pid]
 
         var = None
         if vid:
-            var = (
-                db.query(ProductVariant)
-                .filter(ProductVariant.id == vid, ProductVariant.product_id == prod.id, ProductVariant.is_active.is_(True))
-                .with_for_update()
-                .first()
-            )
-            if not var:
+            var = locked_variants.get(vid)
+            if not var or var.product_id != prod.id or not var.is_active:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Variant #{vid} is unavailable")
         elif _has_product_variants(db, prod.id, active_only=False):
-            var = _get_default_variant(db, prod.id)
+            var = _get_default_variant(db, prod.id, for_update=True)
             if not var:
                 raise HTTPException(status_code=409, detail=f"Select an active variant for product #{prod.id}")
 
@@ -394,7 +454,35 @@ def create_customer_order(
         status="PENDING" if payment_method == "PREPAID_PENDING" else "CONFIRMED",
     )
     db.add(new_order)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if idem_key_str:
+            existing_idem = (
+                db.query(IdempotencyKey)
+                .filter(
+                    IdempotencyKey.user_id == current_user.id,
+                    IdempotencyKey.idempotency_key == idem_key_str,
+                )
+                .first()
+            )
+            if existing_idem:
+                if request_hash and existing_idem.request_hash != request_hash:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Idempotency-Key was already used with a different checkout payload.",
+                    )
+                return OrderResponse.model_validate(existing_idem.response_body)
+        if scoped_idem_key:
+            existing_order = (
+                db.query(Order)
+                .filter(Order.idempotency_key == scoped_idem_key, Order.buyer_id == current_user.id)
+                .first()
+            )
+            if existing_order:
+                return format_order_response(existing_order, db)
+        raise
 
     # 6. Create OrderItems & Deduct Inventory & Record Audit Adjustment
     created_items: list[OrderItem] = []
@@ -492,10 +580,41 @@ def create_customer_order(
 
     for product_id in sorted(changed_product_ids):
         search_sync.enqueue_product_sync(db, product_id)
+
+    if idem_key_str and request_hash:
+        response_obj = format_order_response(new_order, db)
+        db.add(
+            IdempotencyKey(
+                user_id=current_user.id,
+                idempotency_key=idem_key_str,
+                request_hash=request_hash,
+                response_status_code=status.HTTP_201_CREATED,
+                response_body=response_obj.model_dump(mode="json"),
+                order_id=new_order.id,
+                expires_at=now + timedelta(hours=24),
+            )
+        )
+
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
+        if idem_key_str:
+            existing_idem = (
+                db.query(IdempotencyKey)
+                .filter(
+                    IdempotencyKey.user_id == current_user.id,
+                    IdempotencyKey.idempotency_key == idem_key_str,
+                )
+                .first()
+            )
+            if existing_idem:
+                if request_hash and existing_idem.request_hash != request_hash:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Idempotency-Key was already used with a different checkout payload.",
+                    )
+                return OrderResponse.model_validate(existing_idem.response_body)
         if scoped_idem_key:
             existing_order = (
                 db.query(Order)
@@ -666,9 +785,16 @@ def cancel_buyer_order(
     changed_product_ids: set[int] = set()
     seller_cancelled_items_map: dict[int, list[dict[str, Any]]] = {}
 
-    for item in sorted(items, key=lambda row: (row.product_id, row.variant_id or 0, row.id)):
-        if item.fulfillment_status == "CANCELLED":
-            continue
+    non_cancelled_items = [item for item in items if item.fulfillment_status != "CANCELLED"]
+    if non_cancelled_items:
+        lock_products_and_variants_ordered(
+            db,
+            [item.product_id for item in non_cancelled_items],
+            [item.variant_id for item in non_cancelled_items],
+        )
+
+    for item in sorted(non_cancelled_items, key=lambda row: (row.product_id, row.variant_id or 0, row.id)):
+        validate_transition("OrderItem", item.fulfillment_status, "CANCELLED", ORDER_ITEM_TRANSITIONS)
         item.cancellation_reason = payload.reason.strip()
         changed_product_ids.add(
             _restore_order_item_inventory(db, item, order, "ORDER_CANCELLED")
