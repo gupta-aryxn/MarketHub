@@ -78,7 +78,7 @@ services:
       - markethub-network
 
   # ----------------------------------------------------------------------------
-  # 2c. Mailpit (Local Development Email Testing UI: http://localhost:8025)
+  # 2c. Mailpit (Local Development Email Testing UI: http://localhost:18025)
   # ----------------------------------------------------------------------------
   mailpit:
     image: axllent/mailpit:latest
@@ -89,7 +89,7 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
     ports:
       - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_UI_PORT:-18025}:8025"
     networks:
       - markethub-network
 
