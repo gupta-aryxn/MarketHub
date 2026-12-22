@@ -11,7 +11,6 @@ import { DealsSection } from '../components/home/DealsSection'
 import { FeaturedProductsSection } from '../components/home/FeaturedProductsSection'
 import { NewArrivalsSection } from '../components/home/NewArrivalsSection'
 import { PopularPicksSection } from '../components/home/PopularPicksSection'
-import { NewsletterSection } from '../components/home/NewsletterSection'
 
 const SearchResultsPage = lazy(() =>
   import('../components/catalog/SearchResultsPage').then((m) => ({ default: m.SearchResultsPage }))
@@ -277,8 +276,6 @@ export function StorefrontRoutes({
             }
           })}
 
-          {/* 10. Newsletter */}
-          <NewsletterSection />
         </main>
       )}
     </Suspense>
