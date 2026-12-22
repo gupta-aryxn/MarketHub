@@ -130,10 +130,12 @@ def test_refresh_token_expiry_logout_and_password_change_revocation():
         r_login2 = client.post("/api/auth/login", json={"email": email, "password": "OldPass123!"})
         assert r_login2.status_code == 200
         refresh_tok2 = r_login2.cookies.get(REFRESH_COOKIE_NAME)
+        assert refresh_tok2 is not None
 
         db = SessionLocal()
         try:
             row = db.query(RefreshToken).filter(RefreshToken.token_hash == compute_token_hash(refresh_tok2)).first()
+            assert row is not None
             row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=5)
             db.commit()
         finally:
@@ -164,6 +166,7 @@ def test_refresh_token_expiry_logout_and_password_change_revocation():
         db = SessionLocal()
         try:
             u = db.query(User).filter(User.id == user_id).first()
+            assert u is not None
             u.account_status = "SUSPENDED"
             db.commit()
         finally:
