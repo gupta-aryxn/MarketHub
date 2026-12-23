@@ -1,0 +1,9 @@
+# CPU-only PyTorch wheel pinned by SHA-256 (Python 3.13: Linux & Windows)
+# Install first with: pip install --no-deps --require-hashes -r requirements-torch.lock
+--index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu \
+    --hash=sha256:fc57e4c0ab24a187090e631e778c9519cdd3ed2ebf8950444e3daa8648ee2595 \
+    --hash=sha256:27964b900af9d6ef46fef0f88d33539d81eefb1c01baab9b0b5cb7f93f122d96 \
+    --hash=sha256:5191d39a162f71c757ca23d3774512848b3ec84f63a38fee8fb7bdd3b01b1f23 \
+    --hash=sha256:ab73394017443d418755507c4a14558c4e3f8814ca15595448c4a75249cf9a30 \
+    --hash=sha256:7dd520f8c557d0924f881777984befdd9edc1b553fb323a8d51d6f4004ac6a4c

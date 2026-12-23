@@ -21,11 +21,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
-COPY requirements.txt .
+# Install Python dependencies (hashed lockfiles)
+COPY requirements-torch.lock requirements.lock ./
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir --no-deps --require-hashes -r requirements-torch.lock && \
+    pip install --no-cache-dir --no-deps --require-hashes -r requirements.lock && \
+    pip check
 
 # Copy application source code
 COPY . .
