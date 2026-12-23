@@ -18,7 +18,9 @@ import logging
 import math
 import os
 import time
+from collections import OrderedDict
 from typing import Sequence
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -370,7 +372,7 @@ class NvidiaEmbeddingProvider(BaseEmbeddingProvider):
         self._model = model or os.getenv("EMBEDDING_MODEL", self.DEFAULT_MODEL).strip()
         self._dimensions = dimensions or int(os.getenv("EMBEDDING_DIMENSIONS", str(self.DEFAULT_DIMENSIONS)))
         self._http_client = None
-        self._query_cache: dict[str, tuple[float, list[float]]] = {}
+        self._query_cache: OrderedDict[str, tuple[float, list[float]]] = OrderedDict()
 
     @property
     def provider_name(self) -> str:
@@ -535,7 +537,7 @@ class OllamaEmbeddingProvider(BaseEmbeddingProvider):
         ).strip()
         self._dimensions = dimensions or int(os.getenv("EMBEDDING_DIMENSIONS", str(self.DEFAULT_DIMENSIONS)))
         self._http_client = None
-        self._query_cache: dict[str, tuple[float, list[float]]] = {}
+        self._query_cache: OrderedDict[str, tuple[float, list[float]]] = OrderedDict()
 
     @property
     def provider_name(self) -> str:
@@ -586,6 +588,8 @@ class OllamaEmbeddingProvider(BaseEmbeddingProvider):
         except ImportError:
             import json
             import urllib.request
+            if urlparse(endpoint).scheme not in ("http", "https"):
+                raise EmbeddingProviderError("Unsupported URL scheme for Ollama endpoint")
             req_data = json.dumps(payload).encode("utf-8")
             req = urllib.request.Request(
                 endpoint,
@@ -617,15 +621,19 @@ class OllamaEmbeddingProvider(BaseEmbeddingProvider):
         key = query.strip().lower()
         now = time.monotonic()
         cached = self._query_cache.get(key)
-        if cached is not None and (now - cached[0]) < 300.0:
-            return cached[1]
+        if cached is not None:
+            if (now - cached[0]) < 300.0:
+                self._query_cache.move_to_end(key)
+                return cached[1]
+            self._query_cache.pop(key, None)
         results = self._call_embed_api(query)
         if not results:
             raise EmbeddingProviderError("Ollama returned empty embedding list for query")
         vec = results[0]
         if len(self._query_cache) >= 256:
-            self._query_cache.pop(next(iter(self._query_cache)))
+            self._query_cache.popitem(last=False)
         self._query_cache[key] = (now, vec)
+        self._query_cache.move_to_end(key)
         return vec
 
     def generate_document_embedding(self, text: str) -> list[float]:

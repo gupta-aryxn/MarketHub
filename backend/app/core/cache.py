@@ -85,8 +85,8 @@ def close_redis_client() -> None:
         if _redis_client is not None:
             try:
                 _redis_client.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Error closing Redis client: %s", exc)
             _redis_client = None
 
 
@@ -222,8 +222,8 @@ def publish_in_process(channel: str, message: str) -> int:
         try:
             target_loop.call_soon_threadsafe(_enqueue_nonblocking, queue, message)
             delivered += 1
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Failed to enqueue in-process SSE event: %s", exc)
     return delivered
 
 

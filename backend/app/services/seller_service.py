@@ -62,8 +62,8 @@ def _record_return_event(
             emit_after_commit(db, seller_channel(return_request.seller_id), ev_type, return_request.id, payload)
         if return_request.order_item and return_request.order_item.order_id:
             emit_after_commit(db, order_channel(return_request.order_item.order_id), ev_type, return_request.id, payload)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Skipping seller SSE emit: %s", exc)
 
 
 def _return_payload(
@@ -221,8 +221,8 @@ def create_seller_notification(
             seller_id,
             {"category": category.upper(), "title": title},
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Skipping seller SSE emit: %s", exc)
     return notif
 
 

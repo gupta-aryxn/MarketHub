@@ -22,6 +22,7 @@ from app.core.auth import (  # noqa: E402
     create_access_token,
     hash_password,
 )
+from app.core.config import JWT_AUDIENCE, JWT_ISSUER  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import SellerApplication, User  # noqa: E402
@@ -41,6 +42,8 @@ def create_expired_token(user_id: int) -> str:
     past = datetime.now(timezone.utc) - timedelta(hours=2)
     payload = {
         "sub": str(user_id),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "iat": past - timedelta(minutes=30),
         "exp": past,
         "jti": "expired-test-token",

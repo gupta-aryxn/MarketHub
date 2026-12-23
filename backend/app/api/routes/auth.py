@@ -3,8 +3,10 @@
 import hashlib
 import logging
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -317,8 +319,8 @@ def google_auth(
                     payload = decode_access_token(bearer_token, db=db)
                     if payload.get("sub") == str(existing_user.id):
                         is_authenticated = True
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("Bearer token ignored during Google account link check: %s", type(exc).__name__)
 
             # Check for password reauthentication in payload
             if not is_authenticated and auth_data and auth_data.password:
@@ -518,6 +520,41 @@ def get_me(
     }
 
 
+def _validate_cookie_origin(request: Request | None, *, require_in_prod: bool = False) -> None:
+    """Validate Origin (or Referer origin) against allowed CORS origins for cookie-authenticated endpoints."""
+    if request is None:
+        return
+
+    from app.core.config import get_cors_settings
+
+    raw_origin = (request.headers.get("origin") or "").strip()
+    if not raw_origin:
+        referer = (request.headers.get("referer") or "").strip()
+        if referer:
+            parsed_ref = urlparse(referer)
+            if parsed_ref.scheme and parsed_ref.netloc:
+                raw_origin = f"{parsed_ref.scheme}://{parsed_ref.netloc}"
+
+    env_mode = os.getenv("ENVIRONMENT", "development").strip().lower()
+    if not raw_origin:
+        if require_in_prod and env_mode == "production":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Origin or Referer header is required in production.",
+            )
+        return
+
+    allowed_origins, origin_regex = get_cors_settings(env_mode, os.getenv("CORS_ORIGINS", ""))
+    is_allowed = raw_origin in allowed_origins or (
+        origin_regex is not None and re.match(origin_regex, raw_origin) is not None
+    )
+    if not is_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Origin not allowed for cookie-authenticated request.",
+        )
+
+
 @router.post("/api/auth/refresh")
 @rate_limit_auth("20/minute")
 def refresh_access_token(
@@ -526,6 +563,7 @@ def refresh_access_token(
     db: Session = Depends(get_db),
 ):
     """Rotate HttpOnly refresh token with reuse detection and issue a fresh short-lived access token."""
+    _validate_cookie_origin(request, require_in_prod=True)
     raw_token = (request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
     if not raw_token:
         raise HTTPException(
@@ -631,6 +669,9 @@ def logout(
     db: Session = Depends(get_db),
 ):
     """Revoke the current JWT access token so it cannot be reused."""
+    if request is not None:
+        has_refresh_cookie = bool((request.cookies.get(REFRESH_COOKIE_NAME) or "").strip())
+        _validate_cookie_origin(request, require_in_prod=has_refresh_cookie)
     if credentials and credentials.credentials:
         try:
             payload = decode_access_token(credentials.credentials)
@@ -650,8 +691,8 @@ def logout(
                         request=request,
                     )
                     db.commit()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Skipping admin audit decode on logout: %s", type(exc).__name__)
         revoke_token(credentials.credentials, db=db)
     if request is not None:
         raw_refresh = (request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
@@ -771,8 +812,10 @@ def request_password_reset(
 
 
 @router.post("/api/auth/password-reset/verify", response_model=MessageResponse)
+@rate_limit_auth("10/minute")
 def verify_password_reset_token(
     verify_data: PasswordResetVerify,
+    request: Request = None,
     db: Session = Depends(get_db),
 ):
     """Validate whether a password reset token is active, unused, and not expired."""

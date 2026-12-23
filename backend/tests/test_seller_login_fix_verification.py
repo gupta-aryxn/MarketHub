@@ -17,6 +17,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.config import JWT_AUDIENCE, JWT_ISSUER
 from app.core.security import create_access_token, hash_password
 from app.db.session import Base, get_db
 from app.main import app
@@ -273,6 +274,8 @@ def test_session_revocation_does_not_revoke_newly_issued_tokens(test_db, client)
     past_time = now - timedelta(seconds=10)
     old_payload = {
         "sub": str(user.id),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "iat": past_time,
         "exp": past_time + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
         "jti": str(uuid.uuid4()),

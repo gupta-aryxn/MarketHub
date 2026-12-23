@@ -3925,8 +3925,8 @@ def reply_to_seller_inquiry(
             )
             new_reply.delivery_status = delivery_status
             db.commit()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to send seller inquiry reply notification: %s", exc)
 
     return ProductInquiryReplyItem(
         id=new_reply.id,

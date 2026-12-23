@@ -142,8 +142,8 @@ async def stream_channel_events(
                     try:
                         pubsub.unsubscribe(channel)
                         pubsub.close()
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.debug("Error closing Redis pubsub for %s: %s", channel, exc)
 
         redis_thread = threading.Thread(target=_redis_pump, daemon=True, name=f"SSE-Redis-{channel}")
         redis_thread.start()
@@ -161,7 +161,8 @@ async def stream_channel_events(
                 raw_msg = await asyncio.wait_for(queue.get(), timeout=heartbeat_seconds)
                 try:
                     envelope = json.loads(raw_msg)
-                except Exception:
+                except Exception as exc:
+                    logger.debug("Discarding malformed SSE JSON message on %s: %s", channel, exc)
                     continue
                 ev_id = str(envelope.get("event_id") or "")
                 if ev_id and ev_id in seen_ids:

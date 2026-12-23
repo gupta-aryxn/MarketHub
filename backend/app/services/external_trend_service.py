@@ -14,6 +14,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 from defusedxml import ElementTree as ET
 
@@ -77,6 +78,8 @@ class ExternalTrendService:
                 return self._cached_topics
 
         try:
+            if urlparse(self.feed_url).scheme not in ("http", "https"):
+                raise ValueError("Unsupported URL scheme for external trend feed")
             req = urllib.request.Request(
                 self.feed_url,
                 headers={

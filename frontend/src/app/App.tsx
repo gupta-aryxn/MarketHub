@@ -86,7 +86,7 @@ function App() {
   })
 
   // True while validating an existing session token on initial page load
-  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(() => !!authService.getToken())
+  const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true)
 
   // Controls visibility of Login / Signup modal - never auto-open on initial load
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
@@ -655,18 +655,19 @@ function App() {
 
   /**
    * Initial Session Verification:
-   * On component mount, check if a JWT is stored in sessionStorage.
-   * If found, call /api/auth/me to restore user details and role.
+   * On component mount, restore the in-memory access token via the HttpOnly refresh
+   * cookie if needed and fetch /api/auth/me to restore user details and role.
    */
   useEffect(() => {
-    const token = authService.getToken()
-    if (!token) return
-
     let isMounted = true
     authService
-      .getCurrentUser()
+      .restoreSession()
       .then((user) => {
         if (!isMounted) return
+        if (!user) {
+          setIsAuthChecking(false)
+          return
+        }
         setCurrentUser(user)
         if (user.role?.toUpperCase() !== 'ADMIN') {
           void cartService.activateUser(user.id)

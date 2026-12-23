@@ -107,6 +107,7 @@ export function AdminReturnsTab({
   const [returnNotes, setReturnNotes] = useState('')
   const [targetRefundStatus, setTargetRefundStatus] = useState<'APPROVED' | 'PROCESSED' | 'REJECTED'>('APPROVED')
   const [refundNotes, setRefundNotes] = useState('')
+  const [gatewayTransactionId, setGatewayTransactionId] = useState('')
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
 
   // Escape key support for return and refund modals
@@ -152,17 +153,29 @@ export function AdminReturnsTab({
 
   const handleRefundDecision = async () => {
     if (!selectedRefund) return
+    const trimmedTxId = gatewayTransactionId.trim()
+    if (targetRefundStatus === 'PROCESSED') {
+      if (!/^[A-Za-z0-9_.\-]{6,128}$/.test(trimmedTxId)) {
+        setActionNotice({
+          type: 'error',
+          message: 'A valid Gateway Transaction ID (6-128 chars: letters, numbers, _, ., -) is required to mark a refund as PROCESSED.',
+        })
+        return
+      }
+    }
     setIsUpdatingAction(true)
     setActionNotice(null)
     try {
       await updateAdminRefundStatus(selectedRefund.id, {
         status: targetRefundStatus,
         notes: refundNotes.trim() || undefined,
+        ...(targetRefundStatus === 'PROCESSED' ? { gateway_transaction_id: trimmedTxId } : {}),
       })
       setActionNotice({
         type: 'success',
         message: `Refund ${selectedRefund.id} updated to ${targetRefundStatus}.`,
       })
+      setGatewayTransactionId('')
       setRefreshVersion((v) => v + 1)
       setSelectedRefund(null)
     } catch (err) {
@@ -463,19 +476,37 @@ export function AdminReturnsTab({
                 </div>
                 <div>
                   <label htmlFor="admin-refund-disbursement-notes" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-                    Disbursement Notes / Transaction ID
+                    Disbursement Notes
                   </label>
                   <input
                     id="admin-refund-disbursement-notes"
                     type="text"
                     className="admin-search-input"
-                    placeholder="e.g. UTR 29384719283 / Inspection confirmed"
+                    placeholder="e.g. Disbursed via payment gateway"
                     value={refundNotes}
                     onChange={(e) => setRefundNotes(e.target.value)}
                     disabled={isUpdatingAction}
                     style={{ width: '100%', height: '36px' }}
                   />
                 </div>
+                {targetRefundStatus === 'PROCESSED' && (
+                  <div>
+                    <label htmlFor="admin-refund-gateway-tx-id" style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                      Gateway Transaction ID *
+                    </label>
+                    <input
+                      id="admin-refund-gateway-tx-id"
+                      type="text"
+                      className="admin-search-input"
+                      placeholder="e.g. txn_stripe_9928172"
+                      value={gatewayTransactionId}
+                      onChange={(e) => setGatewayTransactionId(e.target.value)}
+                      disabled={isUpdatingAction}
+                      required
+                      style={{ width: '100%', height: '36px' }}
+                    />
+                  </div>
+                )}
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
                 <button

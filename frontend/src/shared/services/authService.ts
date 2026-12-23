@@ -21,52 +21,59 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Retrieves the current tab's JWT authentication token from sessionStorage.
- * Scoped strictly to the current browser tab to ensure tab-level session isolation.
- */
-export function getToken(): string | null {
+let inMemoryAccessToken: string | null = null
+
+function purgeLegacyStorageTokens(): void {
   try {
-    const sessionToken = sessionStorage.getItem(AUTH_TOKEN_KEY)
-    if (sessionToken && sessionToken.trim()) {
-      return sessionToken.trim()
-    }
-    const localToken = localStorage.getItem(AUTH_TOKEN_KEY)
-    if (localToken && localToken.trim()) {
-      return localToken.trim()
-    }
+    sessionStorage.removeItem(AUTH_TOKEN_KEY)
   } catch {
-    // Fall back to null if storage is restricted or disabled
+    // Ignore storage removal errors
   }
-  return null
+  try {
+    localStorage.removeItem(AUTH_TOKEN_KEY)
+  } catch {
+    // Ignore storage removal errors
+  }
 }
 
-/** Store the JWT token strictly in the current tab's sessionStorage upon login/signup. */
+/**
+ * Retrieves the current tab's JWT authentication token strictly from in-memory state.
+ */
+export function getToken(): string | null {
+  return inMemoryAccessToken
+}
+
+/** Store the JWT token strictly in memory and purge any legacy Web Storage copies. */
 export function saveToken(token: string): void {
   // If the active token is replaced, invalidate any pending in-flight tracker for an older token
   if (inFlightUserRequest && inFlightUserRequest.token !== token) {
     inFlightUserRequest = null
   }
-  try {
-    sessionStorage.setItem(AUTH_TOKEN_KEY, token.trim())
-  } catch {
-    // Ignore sessionStorage write errors
-  }
+  inMemoryAccessToken = token.trim() || null
+  purgeLegacyStorageTokens()
 }
 
-/** Remove the JWT token upon logout strictly for this tab and clear in-flight trackers. */
+/** Remove the JWT token upon logout and clear in-flight trackers. */
 export function clearToken(): void {
   inFlightUserRequest = null
-  try {
-    sessionStorage.removeItem(AUTH_TOKEN_KEY)
-  } catch {
-    // Ignore sessionStorage removal errors
+  inMemoryAccessToken = null
+  purgeLegacyStorageTokens()
+}
+
+/**
+ * Restore authenticated session on page reload using the HttpOnly refresh cookie.
+ */
+export async function restoreSession(): Promise<AuthUser | null> {
+  if (!inMemoryAccessToken) {
+    const refreshed = await refreshAccessToken()
+    if (!refreshed) {
+      return null
+    }
   }
-  // Also purge any legacy token that may linger in localStorage from previous builds
   try {
-    localStorage.removeItem(AUTH_TOKEN_KEY)
+    return await getCurrentUser()
   } catch {
-    // Ignore localStorage removal errors
+    return null
   }
 }
 

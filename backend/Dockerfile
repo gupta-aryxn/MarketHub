@@ -3,6 +3,7 @@
 # Python 3.13 + FastAPI + Uvicorn + PostgreSQL Client
 # ==============================================================================
 
+# TODO: pin @sha256:... digest after resolving from Docker Hub
 FROM python:3.13-slim
 
 # Prevent Python from writing .pyc files and buffering stdout/stderr

@@ -75,9 +75,9 @@ def submit_support_query(
                 user_record = db.query(User).filter(User.id == token_uid).first()
                 if user_record:
                     resolved_user_id = user_record.id
-        except Exception:
-            # Continue as guest or fallback user_id without breaking submission
-            pass
+        except Exception as exc:
+            # Continue as guest without breaking submission
+            logger.debug("Support query submitted without valid Bearer session: %s", type(exc).__name__)
 
     # Associate inquiry with product and seller if product_id provided
     associated_prod_id = None

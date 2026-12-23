@@ -398,5 +398,6 @@ export interface AdminReturnStatusUpdatePayload {
 export interface AdminRefundStatusUpdatePayload {
   status: 'APPROVED' | 'PROCESSED' | 'REJECTED'
   notes?: string
+  gateway_transaction_id?: string
 }
 

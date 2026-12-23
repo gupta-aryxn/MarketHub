@@ -1,6 +1,7 @@
 """Security utilities for password hashing and JWT access tokens."""
 
 import hashlib
+import logging
 import secrets
 import uuid
 import warnings
@@ -18,10 +19,14 @@ from app.core.config import (
     ALGORITHM,
     COOKIE_SAMESITE,
     COOKIE_SECURE,
+    JWT_AUDIENCE,
+    JWT_ISSUER,
     JWT_SECRET_KEY,
     REFRESH_COOKIE_NAME,
     REFRESH_TOKEN_EXPIRE_DAYS,
 )
+
+logger = logging.getLogger(__name__)
 
 _insecure_key_warning = getattr(jwt, "InsecureKeyLengthWarning", None)
 if _insecure_key_warning is not None:
@@ -51,11 +56,13 @@ def verify_password(plain_password: str, hashed_password: Optional[str]) -> bool
 
 
 def create_access_token(user_id: int) -> str:
-    """Generate a signed JWT access token containing subject, issued-at, expiration, and unique JTI."""
+    """Generate a signed JWT access token containing subject, issuer, audience, timestamps, and unique JTI."""
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     payload = {
         "sub": str(user_id),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "iat": now,
         "exp": expire,
         "jti": str(uuid.uuid4()),
@@ -162,8 +169,8 @@ def revoke_token(token: str, db: Optional[Session] = None) -> None:
         exp = unverified.get("exp")
         if exp:
             expires_at = datetime.fromtimestamp(exp, tz=timezone.utc)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not extract unverified claims during token revocation: %s", type(exc).__name__)
 
     def _execute_revoke(session: Session) -> None:
         try:
@@ -209,8 +216,8 @@ def is_token_revoked(token: str, db: Optional[Session] = None) -> bool:
     try:
         unverified = jwt.decode(token_str, options={"verify_signature": False, "verify_exp": False})
         jti = unverified.get("jti")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not extract unverified jti during revocation check: %s", type(exc).__name__)
 
     def _execute_check(session: Session) -> bool:
         filters = [RevokedToken.token_hash == token_hash]
@@ -226,8 +233,14 @@ def is_token_revoked(token: str, db: Optional[Session] = None) -> bool:
 
 
 def decode_access_token(token: str, db: Optional[Session] = None) -> dict:
-    """Validate token signature, expiration date, and persistent revocation status."""
+    """Validate token signature, issuer, audience, expiration date, and persistent revocation status."""
     if is_token_revoked(token, db=db):
         raise jwt.InvalidTokenError("Token has been revoked")
-    return jwt.decode(token, JWT_SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token,
+        JWT_SECRET_KEY,
+        algorithms=[ALGORITHM],
+        issuer=JWT_ISSUER,
+        audience=JWT_AUDIENCE,
+    )
 

@@ -10,9 +10,23 @@ services:
   # 1. PostgreSQL 17 (Private Database - No Public Port Binding)
   # ----------------------------------------------------------------------------
   postgres:
+    # TODO: pin @sha256:... digest after resolving from Docker Hub
     image: postgres:17-alpine
     container_name: markethub-postgres-prod
     restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    mem_limit: 1g
+    cpus: "1.0"
+    # Note: read_only omitted; postgres requires writable /var/lib/postgresql/data and /var/run/postgresql
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-markethub}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -32,9 +46,16 @@ services:
   # 2. Meilisearch (Private Search Cluster - No Public Port Binding)
   # ----------------------------------------------------------------------------
   meilisearch:
+    # TODO: pin @sha256:... digest after resolving from Docker Hub
     image: getmeili/meilisearch:v1.12
     container_name: markethub-meilisearch-prod
     restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: "1.0"
     environment:
       MEILI_NO_ANALYTICS: "true"
       MEILI_ENV: "production"
@@ -59,6 +80,13 @@ services:
       dockerfile: Dockerfile
     container_name: markethub-backend-prod
     restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1536m
+    cpus: "1.5"
+    # Note: read_only omitted; backend writes uploads/ and private_uploads/ under /app
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,6 +96,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD_URL_ENCODED:?POSTGRES_PASSWORD_URL_ENCODED is required}@postgres:5432/${POSTGRES_DB:-markethub}
       MEILI_HOST: http://meilisearch:7700
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?MEILI_MASTER_KEY is required}
+      MEILI_SEARCH_KEY: "${MEILI_SEARCH_KEY:-}"
       MEILI_INDEX: ${MEILI_INDEX:-products}
       REDIS_URL: ""
       REDIS_ENABLED: "false"
@@ -89,10 +118,22 @@ services:
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       JWT_SECRET_KEY: "${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}"
       SECRET_KEY: "${SECRET_KEY:?SECRET_KEY is required}"
+      JWT_ISSUER: "${JWT_ISSUER:-markethub-api}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:-markethub-client}"
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 15
       COOKIE_SECURE: "${COOKIE_SECURE:-true}"
+      COOKIE_SAMESITE: "${COOKIE_SAMESITE:-lax}"
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS for production}
+      REQUIRE_NON_SUPERUSER_DB: "${REQUIRE_NON_SUPERUSER_DB:-false}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      SHIPROCKET_WEBHOOK_SECRET: "${SHIPROCKET_WEBHOOK_SECRET:-}"
+      SHIPROCKET_EMAIL: "${SHIPROCKET_EMAIL:-}"
+      SHIPROCKET_PASSWORD: "${SHIPROCKET_PASSWORD:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      FRONTEND_URL: "${FRONTEND_URL:-}"
+      PUBLIC_API_URL: "${PUBLIC_API_URL:-}"
       # Keep single uvicorn worker while EMBEDDED_WORKERS_ENABLED=true to avoid duplicate background loops
       EMBEDDED_WORKERS_ENABLED: "${EMBEDDED_WORKERS_ENABLED:-true}"
       ENABLE_EMBEDDED_SEARCH_WORKER: "${ENABLE_EMBEDDED_SEARCH_WORKER:-true}"
@@ -131,13 +172,19 @@ services:
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
     container_name: markethub-frontend-prod
     restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: "0.5"
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PROD_PORT:-80}:80"
+      - "${FRONTEND_PROD_PORT:-80}:8080"
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:80/healthz || exit 1" ]
+      test: [ "CMD-SHELL", "curl -f http://localhost:8080/healthz || exit 1" ]
       interval: 20s
       timeout: 5s
       retries: 3

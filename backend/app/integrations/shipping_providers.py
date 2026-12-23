@@ -4,6 +4,7 @@ import json
 import os
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 
@@ -42,8 +43,11 @@ class ShiprocketProvider:
         if authenticated:
             headers["Authorization"] = f"Bearer {self._get_token()}"
 
+        target_url = f"{self._base_url}/{path.lstrip('/')}"
+        if urlparse(target_url).scheme not in ("http", "https"):
+            raise ShippingProviderError("Unsupported URL scheme for Shiprocket API")
         request = Request(
-            f"{self._base_url}/{path.lstrip('/')}",
+            target_url,
             data=encoded_body,
             headers=headers,
             method=method,

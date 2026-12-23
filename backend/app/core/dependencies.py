@@ -282,8 +282,8 @@ def record_admin_audit(
         try:
             request_ip = get_client_ip(request)
             user_agent = request.headers.get("User-Agent")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Could not extract request metadata for admin audit log: %s", exc)
 
     log_entry = AdminAuditLog(
         admin_user_id=admin_user.id if admin_user else None,
@@ -353,8 +353,8 @@ def get_seller_reapplication_cooldown_days(db: Session) -> int:
             val = int(setting.value)
             if 1 <= val <= 90:
                 return val
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Using fallback seller reapplication cooldown: %s", exc)
     return SELLER_REAPPLICATION_COOLDOWN_DAYS
 
 

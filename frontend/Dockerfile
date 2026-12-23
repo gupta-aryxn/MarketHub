@@ -4,6 +4,7 @@
 # ==============================================================================
 
 # Stage 1: Base with dependencies
+# TODO: pin @sha256:... digest after resolving from Docker Hub
 FROM node:22-alpine AS base
 WORKDIR /app
 COPY package*.json ./
@@ -24,12 +25,15 @@ ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 COPY . .
 RUN npm run build
 
-# Stage 4: Production runner with Nginx
-FROM nginx:1.27-alpine AS prod
+# Stage 4: Production runner with unprivileged Nginx (non-root)
+# TODO: pin @sha256:... digest after resolving from Docker Hub
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
+USER root
 RUN apk add --no-cache curl
+USER 101
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+EXPOSE 8080
 HEALTHCHECK --interval=20s --timeout=5s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:80/ || exit 1
+    CMD curl -f http://localhost:8080/healthz || exit 1
 CMD ["nginx", "-g", "daemon off;"]

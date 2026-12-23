@@ -127,8 +127,8 @@ def get_smtp_config():
             from unittest.mock import Mock
             if isinstance(getattr(main_mod, "get_smtp_config"), Mock):
                 return main_mod.get_smtp_config()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Fallback to default SMTP config: %s", exc)
     return notifications.get_smtp_config()
 logger = logging.getLogger(__name__)
 
@@ -3003,18 +3003,17 @@ def delete_admin_user(
 
     prev_status = getattr(user, "account_status", "ACTIVE")
     if has_orders or has_seller_items or has_products:
-        user.account_status = "DEACTIVATED"
-        if has_products:
-            db.query(Product).filter(Product.seller_id == user_id).update({"is_active": False})
-            search_sync.enqueue_seller_sync(db, user_id)
+        from app.services.privacy_service import anonymize_user_data
+
+        anonymize_user_data(db, user)
         record_admin_audit(
             db, current_admin, "DEACTIVATE_USER", "USER",
             user_id, {"account_status": prev_status}, {"account_status": "DEACTIVATED"},
-            "Safely deactivated user with existing orders or products to preserve data integrity", request
+            "Safely deactivated and anonymized user with existing orders or products", request
         )
         db.commit()
         return {
-            "message": "User account has existing orders or products and was safely deactivated to preserve historical records.",
+            "message": "User account has existing orders or products and was safely deactivated and anonymized to preserve historical records.",
             "user_id": user_id,
             "action": "DEACTIVATED",
         }
@@ -3850,8 +3849,8 @@ def update_admin_return_decision(
                     seller_notes=ret.seller_notes,
                     return_id=ret.id,
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to send return status update notification for return #%s: %s", ret.id, exc)
 
     return {"message": f"Return status updated to {ret.status}", "id": ret.id, "status": ret.status}
 
@@ -4147,8 +4146,8 @@ def moderate_admin_review(
                     if isinstance(val_candidate, str):
                         try:
                             val_candidate = json.loads(val_candidate)
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            logger.debug("Could not parse audit log JSON candidate: %s", exc)
                     if isinstance(val_candidate, dict):
                         c = val_candidate.get("comment")
                         if c and isinstance(c, str) and not c.startswith("[This review has been removed"):

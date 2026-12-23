@@ -1,3 +1,4 @@
+import atexit
 import os
 import sys
 from pathlib import Path
@@ -19,6 +20,17 @@ if "DATABASE_URL" not in os.environ or "markethub" in os.environ.get("DATABASE_U
             if candidate.exists():
                 candidate.unlink()
         os.environ["DATABASE_URL"] = f"sqlite:///{test_db_path}"
+
+        def _cleanup_temp_db():
+            for suffix in ("", "-wal", "-shm"):
+                p = Path(f"{test_db_path}{suffix}")
+                try:
+                    if p.exists():
+                        p.unlink()
+                except OSError:
+                    pass
+
+        atexit.register(_cleanup_temp_db)
 
 if os.environ.get("ALLOW_OPERATIONAL_DB_TESTING") != "true":
     if not os.environ.get("MEILI_INDEX") or os.environ.get("MEILI_INDEX") == "products":

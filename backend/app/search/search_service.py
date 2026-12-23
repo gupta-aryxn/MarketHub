@@ -35,7 +35,7 @@ from app.search.embeddings import (
     BaseEmbeddingProvider,
     get_embedding_provider,
 )
-from app.search.meilisearch_client import MEILI_HOST, get_products_index
+from app.search.meilisearch_client import MEILI_HOST, get_products_search_index
 from app.search.product_visibility import effective_product_stock, public_product_filters
 from app.search.query_understanding import QueryAnalysis, analyze_query
 from app.search.taxonomy import derive_meilisearch_synonyms
@@ -481,7 +481,7 @@ class MeilisearchRetriever:
         page: int = 1,
         limit: int = 20,
     ) -> SearchProductsResponse:
-        index = get_products_index()
+        index = get_products_search_index()
 
         # Effective Category: explicit filter takes precedence, followed by broad category/thematic intent
         eff_cat_id = category_id

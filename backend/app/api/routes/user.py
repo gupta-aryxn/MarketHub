@@ -10,6 +10,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -24,10 +25,8 @@ from app.core.security import (
     verify_password,
 )
 from app.integrations.notifications import send_verification_code_notification
-from app.models.cart import CartItem
 from app.models.order import Order, OrderItem, ReturnRequest
-from app.models.user import SellerApplication, User, UserAddress, VerificationCode
-from app.models.wishlist import WishlistItem
+from app.models.user import SellerApplication, User, VerificationCode
 from app.schemas.auth import (
     AccountDeletePrecheckResponse,
     AccountDeleteRequest,
@@ -42,6 +41,7 @@ from app.schemas.auth import (
     UserProfileUpdate,
     UserResponse,
 )
+from app.services.privacy_service import anonymize_user_data, build_user_data_export
 from app.services.product_service import detect_image_type
 
 logger = logging.getLogger(__name__)
@@ -251,8 +251,8 @@ async def upload_profile_picture(
         if os.path.exists(old_path) and os.path.abspath(old_path) != os.path.abspath(dest_path):
             try:
                 os.remove(old_path)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Could not remove avatar file %s: %s", old_path, exc)
 
     current_user.profile_picture_url = f"/uploads/avatars/{filename}"
 
@@ -291,8 +291,8 @@ def remove_profile_picture(
         if os.path.exists(old_path):
             try:
                 os.remove(old_path)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Could not remove avatar file %s: %s", old_path, exc)
 
     current_user.profile_picture_url = None
 
@@ -699,8 +699,27 @@ def update_notification_preferences(
 
 
 # =============================================================================
-# 7. Safe Account Deactivation & Deletion
+# 7. Self-Serve Data Export (GDPR Art. 15 / Art. 20) & Safe Account Deletion
 # =============================================================================
+
+
+@router.get("/api/user/export")
+@rate_limit_auth("5/minute")
+def export_user_personal_data(
+    request: Request = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Export the authenticated user's personal data in machine-readable JSON."""
+    payload = build_user_data_export(db, current_user)
+    return JSONResponse(
+        content=payload,
+        headers={
+            "Content-Disposition": 'attachment; filename="markethub-user-export.json"',
+            "Cache-Control": "no-store",
+        },
+    )
+
 
 @router.get("/api/user/delete-account/precheck", response_model=AccountDeletePrecheckResponse)
 def precheck_account_deletion(
@@ -863,40 +882,10 @@ def delete_user_account(
 
     now = datetime.now(timezone.utc)
 
-    # 4. Anonymize user record
-    current_user.account_status = "DEACTIVATED"
-    current_user.deleted_at = now
-    current_user.name = "Deactivated User"
-    current_user.email = f"deleted_{current_user.id}_{secrets.token_hex(4)}@deleted.markethub.local"
-    current_user.phone = None
-    current_user.gender = None
-    current_user.date_of_birth = None
-    current_user.profile_picture_url = None
-    current_user.google_sub = None
-    current_user.hashed_password = None
-    current_user.tokens_revoked_at = now
-    revoke_all_user_refresh_tokens(db, current_user.id, reason="account_deleted")
+    # 4. Anonymize user & cascade across orders, addresses, support, newsletter, and seller index
+    anonymize_user_data(db, current_user, now=now)
 
-    # 5. Remove personal delivery addresses
-    db.query(UserAddress).filter(UserAddress.user_id == current_user.id).delete()
-
-    # 6. Clear shopping cart and wishlist
-    if current_user.cart:
-        db.query(CartItem).filter(CartItem.cart_id == current_user.cart.id).delete()
-    if current_user.wishlist:
-        db.query(WishlistItem).filter(WishlistItem.wishlist_id == current_user.wishlist.id).delete()
-
-    # 7. Update seller application if applicable
-    latest_app = (
-        db.query(SellerApplication)
-        .filter(SellerApplication.user_id == current_user.id)
-        .order_by(SellerApplication.created_at.desc())
-        .first()
-    )
-    if latest_app:
-        latest_app.status = "DEACTIVATED"
-
-    # 8. Revoke current token
+    # 5. Revoke current access token
     if credentials and credentials.credentials:
         revoke_token(credentials.credentials, db=db)
 

@@ -521,7 +521,7 @@ class TestReturnsAndRefundsEmails:
         with pytest.raises(HTTPException) as exc_info:
             review_return_request(return_id=ret_req.id, decision=decision2, background_tasks=bg2, seller=seller_ctx, db=db)
         assert exc_info.value.status_code == 409
-        assert "Only pending requests" in exc_info.value.detail
+        assert "Invalid ReturnRequest transition" in exc_info.value.detail
         assert len(bg2.tasks) == 0  # No duplicate email!
 
     def test_seller_return_inspection_email_and_duplicate_prevention(self, db):

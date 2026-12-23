@@ -36,6 +36,7 @@ load_dotenv()
 
 MEILI_HOST: str = os.getenv("MEILI_HOST", "http://localhost:7700").strip().rstrip("/")
 MEILI_MASTER_KEY: str | None = os.getenv("MEILI_MASTER_KEY")
+MEILI_SEARCH_KEY: str | None = (os.getenv("MEILI_SEARCH_KEY") or "").strip() or None
 MEILI_INDEX: str = os.getenv("MEILI_INDEX", "products").strip()
 
 # Target Index Settings (Preserving existing configuration + relevance tuning)
@@ -85,9 +86,11 @@ TYPO_TOLERANCE_SETTINGS: dict[str, Any] = {
 # Eliminates brittle manual dictionary updates whenever new marketplace terms are introduced.
 PRODUCT_SYNONYMS: dict[str, list[str]] = derive_meilisearch_synonyms()
 
-# Client singleton and thread lock
+# Client singletons and thread lock
 _client_instance: meilisearch.Client | None = None
+_search_client_instance: meilisearch.Client | None = None
 _client_lock = threading.Lock()
+_search_key_warned = False
 
 
 def validate_config() -> None:
@@ -133,17 +136,52 @@ def get_meilisearch_client() -> meilisearch.Client:
     return _client_instance
 
 
+def get_meilisearch_search_client() -> meilisearch.Client:
+    """Return a reusable Meilisearch Client using read-only MEILI_SEARCH_KEY when configured."""
+    global _search_client_instance, _search_key_warned
+    if _search_client_instance is None:
+        with _client_lock:
+            if _search_client_instance is None:
+                search_key = (os.getenv("MEILI_SEARCH_KEY") or MEILI_SEARCH_KEY or "").strip()
+                if search_key:
+                    if not MEILI_HOST:
+                        raise RuntimeError("MEILI_HOST is missing.")
+                    _search_client_instance = meilisearch.Client(
+                        url=MEILI_HOST,
+                        api_key=search_key,
+                    )
+                else:
+                    if os.getenv("ENVIRONMENT", "development").strip().lower() == "production" and not _search_key_warned:
+                        logger.warning("MEILI_SEARCH_KEY is not set in production; falling back to MEILI_MASTER_KEY for search.")
+                        _search_key_warned = True
+                    validate_config()
+                    _search_client_instance = meilisearch.Client(
+                        url=MEILI_HOST,
+                        api_key=MEILI_MASTER_KEY,
+                    )
+    return _search_client_instance
+
+
 def reset_meilisearch_client() -> None:
-    """Reset the singleton client instance (primarily for testing or reconnection)."""
-    global _client_instance
+    """Reset the singleton client instances (primarily for testing or reconnection)."""
+    global _client_instance, _search_client_instance, _search_key_warned
     with _client_lock:
         _client_instance = None
+        _search_client_instance = None
+        _search_key_warned = False
 
 
 def get_products_index(index_uid: str | None = None) -> Index:
-    """Return the Index object for the marketplace products catalog."""
+    """Return the admin/write Index object for the marketplace products catalog."""
     uid = index_uid or MEILI_INDEX
     client = get_meilisearch_client()
+    return client.index(uid)
+
+
+def get_products_search_index(index_uid: str | None = None) -> Index:
+    """Return the read/search Index object preferring MEILI_SEARCH_KEY."""
+    uid = index_uid or MEILI_INDEX
+    client = get_meilisearch_search_client()
     return client.index(uid)
 
 

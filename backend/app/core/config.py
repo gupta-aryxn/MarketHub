@@ -2,6 +2,7 @@
 
 import ipaddress
 import os
+import tempfile
 
 from dotenv import load_dotenv
 
@@ -18,6 +19,8 @@ if not DATABASE_URL:
 # Security & JWT
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
+JWT_ISSUER = os.getenv("JWT_ISSUER", "markethub-api")
+JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "markethub-client")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
 REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "14"))
 REFRESH_COOKIE_NAME = os.getenv("REFRESH_COOKIE_NAME", "markethub_refresh_token")
@@ -89,9 +92,12 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 
 # Background Workers
 EMBEDDED_WORKERS_ENABLED = os.getenv("EMBEDDED_WORKERS_ENABLED", "true").lower() in ("true", "1", "yes")
-WORKER_HEARTBEAT_FILE = os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/markethub_worker_heartbeat")
+WORKER_HEARTBEAT_FILE = os.getenv(
+    "WORKER_HEARTBEAT_FILE",
+    os.path.join(tempfile.gettempdir(), "markethub_worker_heartbeat"),
+)
 
-# Redis & Caching
+# Redis & Caching (intentionally disabled in single-node/prod compose via REDIS_ENABLED=false; uses in-process fallback)
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
 REDIS_ENABLED = (
     os.getenv("REDIS_ENABLED", "true" if REDIS_URL else "false").lower() in ("true", "1", "yes")
@@ -103,10 +109,11 @@ CACHE_DEFAULT_TTL_SECONDS = int(os.getenv("CACHE_DEFAULT_TTL_SECONDS", "60"))
 # Search
 MEILI_HOST = os.getenv("MEILI_HOST", "http://localhost:7700")
 MEILI_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")
+MEILI_SEARCH_KEY = os.getenv("MEILI_SEARCH_KEY", "").strip()
 MEILI_INDEX = os.getenv("MEILI_INDEX", "products")
 SEARCH_SYNC_MAX_RETRIES = int(os.getenv("SEARCH_SYNC_MAX_RETRIES", "5"))
 
-# Observability (Prometheus & OpenTelemetry)
+# Observability (Prometheus & OpenTelemetry; OTEL_ENABLED=false by default when observability stack is disabled)
 METRICS_ENABLED = os.getenv("METRICS_ENABLED", "true").lower() in ("true", "1", "yes") and not bool(os.getenv("TESTING"))
 OTEL_ENABLED = os.getenv("OTEL_ENABLED", "false").lower() in ("true", "1", "yes") and not bool(os.getenv("TESTING"))
 OTEL_EXPORTER_OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4318/v1/traces")
