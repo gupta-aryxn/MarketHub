@@ -4,8 +4,7 @@
 # ==============================================================================
 
 # Stage 1: Base with dependencies
-# TODO: pin @sha256:... digest after resolving from Docker Hub
-FROM node:22-alpine AS base
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -26,8 +25,7 @@ COPY . .
 RUN npm run build
 
 # Stage 4: Production runner with unprivileged Nginx (non-root)
-# TODO: pin @sha256:... digest after resolving from Docker Hub
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
+FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0 AS prod
 USER root
 RUN apk add --no-cache curl
 USER 101

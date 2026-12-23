@@ -10,7 +10,7 @@ services:
   # 1. PostgreSQL 17 Relational Database
   # ----------------------------------------------------------------------------
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     container_name: markethub-postgres
     restart: unless-stopped
     environment:
@@ -35,7 +35,7 @@ services:
   # 2. Meilisearch Fast Search Engine
   # ----------------------------------------------------------------------------
   meilisearch:
-    image: getmeili/meilisearch:v1.12
+    image: getmeili/meilisearch:v1.12@sha256:c9fac23131cca4db95173d41cc50fd5639121ee381795528fdd7522d7978a7b8
     container_name: markethub-meilisearch
     restart: unless-stopped
     environment:

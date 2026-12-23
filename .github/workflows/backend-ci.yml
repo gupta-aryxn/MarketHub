@@ -20,10 +20,9 @@ jobs:
   security-and-compose:
     runs-on: ubuntu-latest
     steps:
-      # TODO: pin third-party actions to full commit SHAs after resolving from GitHub
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
           cache: "pip"
@@ -54,17 +53,16 @@ jobs:
         run: docker compose -f infrastructure/docker/docker-compose.prod.yml config --quiet
 
       - name: Secret scan on working tree (gitleaks --no-git)
-        # Uses gitleaks Docker image directly with --no-git so it scans the current working tree
-        # without failing on historical commits containing infrastructure/postgres/01_init.sql.
+        # Scans the current working tree (--no-git) rather than full Git history.
         run: |
-          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:v8.24.2 \
+          docker run --rm -v "${{ github.workspace }}:/repo" zricethezav/gitleaks:v8.24.2@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \
             detect --source /repo --no-git --redact --exit-code 1
 
   test:
     runs-on: ubuntu-latest
     services:
       meilisearch:
-        image: getmeili/meilisearch:v1.12
+        image: getmeili/meilisearch:v1.12@sha256:c9fac23131cca4db95173d41cc50fd5639121ee381795528fdd7522d7978a7b8
         env:
           MEILI_NO_ANALYTICS: "true"
           MEILI_MASTER_KEY: "ci_test_meili_master_key_16"
@@ -87,10 +85,9 @@ jobs:
       run:
         working-directory: backend
     steps:
-      # TODO: pin actions to full commit SHAs
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
           cache: "pip"
@@ -147,7 +144,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_DB: markethub_test
           POSTGRES_USER: postgres
@@ -170,10 +167,9 @@ jobs:
       run:
         working-directory: backend
     steps:
-      # TODO: pin actions to full commit SHAs
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
           cache: "pip"
