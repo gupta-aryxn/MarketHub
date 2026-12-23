@@ -239,7 +239,7 @@ def test_idempotency_key_prevents_duplicate_records(db_session, test_seller_and_
         event_type="PRODUCT_VIEW",
         source="PDP",
         anonymous_session_id="anon-session-idempotent",
-        idempotency_key="unique-idempotency-key-12345",
+        idempotency_key="unique-idempotency-key-12345",  # gitleaks:allow
     )
 
     first_res = demand_telemetry_service.record_product_event(db_session, payload)
@@ -250,7 +250,7 @@ def test_idempotency_key_prevents_duplicate_records(db_session, test_seller_and_
 
     # Only 1 record in database
     count = db_session.query(ProductDemandEvent).filter(
-        ProductDemandEvent.idempotency_key == "unique-idempotency-key-12345"
+        ProductDemandEvent.idempotency_key == "unique-idempotency-key-12345"  # gitleaks:allow
     ).count()
     assert count == 1
 

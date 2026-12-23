@@ -927,7 +927,7 @@ def execute_scenario(scenario: dict[str, Any], client: meilisearch.Client, index
 
         elif check == "no_credentials_leaked":
             try:
-                bad_client = meilisearch.Client(MEILI_HOST, api_key="invalid_dummy_key_12345")
+                bad_client = meilisearch.Client(MEILI_HOST, api_key="invalid_dummy_key_12345")  # gitleaks:allow
                 bad_client.get_indexes()
             except Exception as exc:
                 err_str = str(exc)

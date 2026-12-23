@@ -95,7 +95,7 @@ def make_ollama_generate_response(content_dict: dict, status_code: int = 200) ->
 
 def test_01_groq_successful_response():
     """Verify Groq Chat Completions API returns valid AITrendAnalysis with provider='groq'."""
-    provider = GroqLLMProvider(api_key="gsk_test_valid_key_12345", model="llama-3.3-70b-versatile")
+    provider = GroqLLMProvider(api_key="gsk_test_valid_key_12345", model="llama-3.3-70b-versatile")  # gitleaks:allow
     assert provider.is_configured() is True
     assert provider.name == "groq"
 

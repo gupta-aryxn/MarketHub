@@ -99,7 +99,7 @@ class TestAIQueryUnderstandingAndFallback(unittest.TestCase):
     def test_groq_failure_falls_back_to_ollama_and_tracks_provider(self) -> None:
         from app.services.llm_provider import GroqLLMProvider, LLMProviderManager, OllamaLLMProvider
 
-        groq = GroqLLMProvider(api_key="gsk_test_1234567890", model="openai/gpt-oss-120b")
+        groq = GroqLLMProvider(api_key="gsk_test_1234567890", model="openai/gpt-oss-120b")  # gitleaks:allow
         ollama = OllamaLLMProvider(model_name="qwen3:4b")
         mgr = LLMProviderManager(main_provider=groq, fallback_provider=ollama)
 

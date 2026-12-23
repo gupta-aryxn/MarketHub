@@ -48,8 +48,8 @@ jobs:
           POSTGRES_PASSWORD: "ci_dummy_postgres_password"
           POSTGRES_PASSWORD_URL_ENCODED: "ci_dummy_postgres_password"
           MEILI_MASTER_KEY: "ci_dummy_meili_master_key_16chars"
-          JWT_SECRET_KEY: "ci-dummy-secret-key-32-characters-min"
-          SECRET_KEY: "ci-dummy-secret-key-32-characters-min"
+          JWT_SECRET_KEY: "ci-dummy-secret-key-32-characters-min" # gitleaks:allow
+          SECRET_KEY: "ci-dummy-secret-key-32-characters-min" # gitleaks:allow
           CORS_ORIGINS: "https://markethub.example"
         run: docker compose -f infrastructure/docker/docker-compose.prod.yml config --quiet
 

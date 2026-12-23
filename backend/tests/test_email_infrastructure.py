@@ -92,7 +92,7 @@ def test_smtp_config_brevo_priority():
         "BREVO_SMTP_HOST": "smtp-relay.brevo.com",
         "BREVO_SMTP_PORT": "587",
         "BREVO_SMTP_LOGIN": "brevo_account@domain.com",
-        "BREVO_SMTP_KEY": "brevo_secret_api_key_123",
+        "BREVO_SMTP_KEY": "brevo_secret_api_key_123",  # gitleaks:allow
         "BREVO_SENDER_EMAIL": "notifications@markethub.com",
         "BREVO_SENDER_NAME": "MarketHub Store",
         "SMTP_HOST": "old-fallback-smtp.com",
