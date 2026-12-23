@@ -27,6 +27,10 @@ if _BACKEND_DIR not in sys.path:
 
 from app.core.config import WORKER_HEARTBEAT_FILE  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
+from app.services.privacy_service import (  # noqa: E402
+    anonymize_old_admin_audit_logs,
+    purge_expired_auth_tokens,
+)
 from app.workers.ranking_worker import HomepageRankingWorker  # noqa: E402
 from app.workers.search_sync_worker import SearchSyncWorker  # noqa: E402
 
@@ -46,6 +50,9 @@ class WorkerRunner:
         heartbeat_file: str = WORKER_HEARTBEAT_FILE,
         maintenance_interval_seconds: float = 300.0,
         maintenance_hook: Callable[[], Any] | None = None,
+        privacy_cleanup_interval_seconds: float | None = None,
+        token_retention_days: int | None = None,
+        audit_retention_days: int | None = None,
         db_factory=SessionLocal,
     ) -> None:
         self._stop_event = threading.Event()
@@ -53,6 +60,28 @@ class WorkerRunner:
         self.heartbeat_file = heartbeat_file
         self.maintenance_interval_seconds = max(0.05, float(maintenance_interval_seconds))
         self.maintenance_hook = maintenance_hook
+        raw_priv_interval = (
+            privacy_cleanup_interval_seconds
+            if privacy_cleanup_interval_seconds is not None
+            else float(os.getenv("PRIVACY_CLEANUP_INTERVAL_SECONDS", "86400"))
+        )
+        self.privacy_cleanup_interval_seconds = max(0.05, float(raw_priv_interval))
+        self.token_retention_days = max(
+            0,
+            int(
+                token_retention_days
+                if token_retention_days is not None
+                else os.getenv("AUTH_TOKEN_RETENTION_DAYS", "30")
+            ),
+        )
+        self.audit_retention_days = max(
+            0,
+            int(
+                audit_retention_days
+                if audit_retention_days is not None
+                else os.getenv("ADMIN_AUDIT_IP_RETENTION_DAYS", "90")
+            ),
+        )
         self.db_factory = db_factory
 
         self.search_worker = SearchSyncWorker(
@@ -111,6 +140,42 @@ class WorkerRunner:
         except Exception:
             logger.exception("Unhandled exception in WorkerRunner maintenance hook")
 
+    def run_privacy_maintenance(self) -> dict[str, int]:
+        """Run periodic GDPR/DPDP token purge and admin audit IP/UA anonymization safely."""
+        summary: dict[str, int] = {
+            "verification_codes_deleted": 0,
+            "password_reset_tokens_deleted": 0,
+            "admin_audit_logs_anonymized": 0,
+        }
+        db = self.db_factory()
+        try:
+            try:
+                token_res = purge_expired_auth_tokens(db, retention_days=self.token_retention_days)
+                summary["verification_codes_deleted"] = token_res.get("verification_codes_deleted", 0)
+                summary["password_reset_tokens_deleted"] = token_res.get("password_reset_tokens_deleted", 0)
+            except Exception:
+                db.rollback()
+                logger.exception("Privacy maintenance failed during purge_expired_auth_tokens")
+
+            try:
+                summary["admin_audit_logs_anonymized"] = anonymize_old_admin_audit_logs(
+                    db,
+                    retention_days=self.audit_retention_days,
+                )
+            except Exception:
+                db.rollback()
+                logger.exception("Privacy maintenance failed during anonymize_old_admin_audit_logs")
+        finally:
+            db.close()
+
+        logger.info(
+            "Privacy maintenance completed: vc_deleted=%d reset_deleted=%d audit_anonymized=%d",
+            summary["verification_codes_deleted"],
+            summary["password_reset_tokens_deleted"],
+            summary["admin_audit_logs_anonymized"],
+        )
+        return summary
+
     def start_background_threads(self) -> None:
         """Start worker child threads."""
         search_thread = threading.Thread(
@@ -139,6 +204,7 @@ class WorkerRunner:
         self.start_background_threads()
 
         next_maintenance_at = time.monotonic() + self.maintenance_interval_seconds
+        next_privacy_cleanup_at = time.monotonic() + self.privacy_cleanup_interval_seconds
         try:
             while not self._stop_event.is_set():
                 self._write_heartbeat()
@@ -146,6 +212,9 @@ class WorkerRunner:
                 if now_mono >= next_maintenance_at:
                     self._run_maintenance_tick()
                     next_maintenance_at = now_mono + self.maintenance_interval_seconds
+                if now_mono >= next_privacy_cleanup_at:
+                    self.run_privacy_maintenance()
+                    next_privacy_cleanup_at = now_mono + self.privacy_cleanup_interval_seconds
                 self._stop_event.wait(timeout=self.heartbeat_interval_seconds)
         finally:
             self.shutdown()

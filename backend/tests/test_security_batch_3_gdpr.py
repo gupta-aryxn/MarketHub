@@ -383,3 +383,67 @@ def test_mh25_admin_soft_deactivation_anonymizes_and_token_retention_purges(gdpr
     assert db.query(models.VerificationCode).count() == 1
     assert db.query(models.PasswordResetToken).count() == 1
     db.close()
+
+
+def test_worker_runner_privacy_maintenance_runs_and_isolates_errors(gdpr_client, tmp_path):
+    from unittest.mock import patch
+
+    from app.workers.runner import WorkerRunner
+
+    _, SessionLocal = gdpr_client
+    db = SessionLocal()
+    admin = models.User(
+        name="Adm Worker",
+        email="adm_worker@example.com",
+        hashed_password=hash_password("Pass1234!"),
+        role="ADMIN",
+        account_status="ACTIVE",
+    )
+    db.add(admin)
+    db.commit()
+    db.refresh(admin)
+
+    old_ts = datetime.now(timezone.utc) - timedelta(days=120)
+    db.add(
+        models.VerificationCode(
+            user_id=admin.id,
+            target="adm_worker@example.com",
+            code=compute_token_hash("123456"),
+            verification_type="EMAIL_UPDATE",
+            expires_at=old_ts,
+        )
+    )
+    db.add(
+        models.AdminAuditLog(
+            admin_user_id=admin.id,
+            admin_name="Adm Worker",
+            action="ADMIN_LOGIN",
+            entity_type="AUTH",
+            entity_id=str(admin.id),
+            request_ip="203.0.113.77",
+            user_agent="Mozilla/5.0",
+            created_at=old_ts,
+        )
+    )
+    db.commit()
+    db.close()
+
+    runner = WorkerRunner(
+        heartbeat_file=str(tmp_path / "hb.txt"),
+        privacy_cleanup_interval_seconds=86400.0,
+        token_retention_days=30,
+        audit_retention_days=90,
+        db_factory=SessionLocal,
+    )
+
+    res = runner.run_privacy_maintenance()
+    assert res["verification_codes_deleted"] == 1
+    assert res["password_reset_tokens_deleted"] == 0
+    assert res["admin_audit_logs_anonymized"] == 1
+
+    # Error isolation: if token purge raises, audit log anonymization still runs without crashing
+    with patch("app.workers.runner.purge_expired_auth_tokens", side_effect=RuntimeError("boom")):
+        res_err = runner.run_privacy_maintenance()
+    assert res_err["verification_codes_deleted"] == 0
+    assert res_err["admin_audit_logs_anonymized"] == 0
+
