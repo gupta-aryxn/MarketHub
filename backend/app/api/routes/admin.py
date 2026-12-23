@@ -22,7 +22,7 @@ from app.core.dependencies import (
     get_seller_reapplication_cooldown_days,
     record_admin_audit,
 )
-from app.core.search import build_search_clause
+from app.core.search import apply_search_with_encrypted_text, build_search_clause
 from app.db.session import get_db
 from app.integrations import notifications
 from app.integrations.notifications import (
@@ -938,18 +938,18 @@ def list_seller_applications(
 
     # Apply search filter (matches application ID, applicant name, email, or shop name)
     if search and search.strip():
-        search_clause = build_search_clause(
+        query = apply_search_with_encrypted_text(
+            query,
             search,
+            id_col=SellerApplication.id,
             id_cols=[SellerApplication.id],
             text_cols=[
                 User.name,
                 User.email,
                 SellerApplication.shop_name,
-                SellerApplication.business_email,
             ],
+            encrypted_text_cols=[SellerApplication.business_email],
         )
-        if search_clause is not None:
-            query = query.filter(search_clause)
 
     total = query.count()
     results = (
@@ -2457,14 +2457,15 @@ def list_admin_orders(
         query = query.filter(Order.payment_status == payment_status.upper())
 
     if isinstance(search, str) and search.strip():
-        search_clause = build_search_clause(
+        query = apply_search_with_encrypted_text(
+            query,
             search,
+            id_col=Order.id,
             id_cols=[Order.id],
             code_cols=[Order.order_number],
-            text_cols=[Order.customer_name, Order.customer_email],
+            text_cols=[Order.customer_email],
+            encrypted_text_cols=[Order.customer_name],
         )
-        if search_clause is not None:
-            query = query.filter(search_clause)
 
     if isinstance(start_date, str) and start_date.strip():
         s_clean = start_date.strip().split("T")[0]

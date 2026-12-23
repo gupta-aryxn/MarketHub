@@ -17,6 +17,7 @@ Rules:
    - Standard case-insensitive substring search on text columns and string code columns.
 """
 
+import re
 from typing import Any, Sequence
 
 from sqlalchemy import String, cast, or_
@@ -83,3 +84,65 @@ def build_search_clause(
         conditions.append(col.ilike(term))
 
     return or_(*conditions) if conditions else None
+
+
+def apply_search_with_encrypted_text(
+    query: Any,
+    search: str | None,
+    *,
+    id_col: Any,
+    id_cols: Sequence[Any] = (),
+    text_cols: Sequence[Any] = (),
+    code_cols: Sequence[Any] = (),
+    encrypted_text_cols: Sequence[Any] = (),
+    max_scan: int = 5000,
+):
+    """Apply `build_search_clause` plus bounded in-memory matching on AEAD-encrypted text columns."""
+    search_clause = build_search_clause(
+        search,
+        id_cols=id_cols,
+        text_cols=text_cols,
+        code_cols=code_cols,
+    )
+    if not search or not isinstance(search, str):
+        return query
+    raw = search.strip()
+    if not raw or raw.startswith("#") or not encrypted_text_cols:
+        return query.filter(search_clause) if search_clause is not None else query
+
+    clean = " ".join(raw.lstrip("#").split())
+    if not clean:
+        return query
+
+    clean_lower = clean.lower()
+    is_digit = clean.isdigit()
+    digit_re = re.compile(rf"(?:^|\s|#|\(){re.escape(clean_lower)}(?:$|\s|\))") if is_digit else None
+
+    matched_ids: list[Any] = []
+    scan_rows = (
+        query.with_entities(id_col, *encrypted_text_cols)
+        .order_by(id_col.desc())
+        .limit(max_scan)
+        .all()
+    )
+    for row in scan_rows:
+        row_id = row[0]
+        for val in row[1:]:
+            if not val:
+                continue
+            val_lower = str(val).lower()
+            if digit_re is not None:
+                if digit_re.search(val_lower):
+                    matched_ids.append(row_id)
+                    break
+            elif clean_lower in val_lower:
+                matched_ids.append(row_id)
+                break
+
+    if matched_ids and search_clause is not None:
+        return query.filter(or_(search_clause, id_col.in_(matched_ids)))
+    if matched_ids:
+        return query.filter(id_col.in_(matched_ids))
+    if search_clause is not None:
+        return query.filter(search_clause)
+    return query.filter(id_col.in_([]))

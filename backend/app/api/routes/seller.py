@@ -25,7 +25,7 @@ from app.core.dependencies import (
     get_current_user,
     get_seller_reapplication_cooldown_days,
 )
-from app.core.search import build_search_clause
+from app.core.search import apply_search_with_encrypted_text, build_search_clause
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -2473,21 +2473,21 @@ def list_seller_orders(
                 query = query.filter(Order.created_at <= e_dt)
 
     if isinstance(search, str) and search.strip():
-        search_clause = build_search_clause(
+        query = apply_search_with_encrypted_text(
+            query,
             search,
+            id_col=OrderItem.id,
             id_cols=[Order.id, OrderItem.id],
             code_cols=[Order.order_number, Product.sku, OrderItem.tracking_number],
             text_cols=[
-                Order.customer_name,
                 Order.customer_email,
                 Order.shipping_city,
                 Order.shipping_state,
                 Product.name,
                 OrderItem.carrier_name,
             ],
+            encrypted_text_cols=[Order.customer_name],
         )
-        if search_clause is not None:
-            query = query.filter(search_clause)
 
     limit_val = limit if isinstance(limit, int) else 50
     offset_val = offset if isinstance(offset, int) else 0

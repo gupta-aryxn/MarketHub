@@ -13,6 +13,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
+from app.core.crypto import EncryptedString
 from app.db.session import Base
 
 
@@ -34,7 +35,7 @@ class User(Base):
     profile_picture_url = Column(String(500), nullable=True)
     role = Column(String(20), nullable=False, default="BUYER")
     account_status = Column(String(20), nullable=False, default="ACTIVE", server_default="ACTIVE")
-    phone = Column(String(20), nullable=True)
+    phone = Column(EncryptedString("users.phone"), nullable=True)
     gender = Column(String(20), nullable=True)
     date_of_birth = Column(Date, nullable=True)
     order_emails_enabled = Column(Boolean, nullable=False, default=True, server_default="true")
@@ -73,19 +74,19 @@ class SellerApplication(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    phone = Column(String(20), nullable=True)
+    phone = Column(EncryptedString("seller_applications.phone"), nullable=True)
     business_type = Column(String(50), nullable=True)
-    gstin = Column(String(20), nullable=True)
-    pan_number = Column(String(20), nullable=True)
-    business_email = Column(String(255), nullable=True)
-    business_phone = Column(String(20), nullable=True)
+    gstin = Column(EncryptedString("seller_applications.gstin"), nullable=True)
+    pan_number = Column(EncryptedString("seller_applications.pan_number"), nullable=True)
+    business_email = Column(EncryptedString("seller_applications.business_email"), nullable=True)
+    business_phone = Column(EncryptedString("seller_applications.business_phone"), nullable=True)
 
-    business_address = Column(String(500), nullable=True)
+    business_address = Column(EncryptedString("seller_applications.business_address"), nullable=True)
     city = Column(String(100), nullable=True)
     state = Column(String(100), nullable=True)
     pincode = Column(String(20), nullable=True)
     country = Column(String(100), default="India", nullable=False)
-    pickup_address = Column(String(500), nullable=True)
+    pickup_address = Column(EncryptedString("seller_applications.pickup_address"), nullable=True)
 
     categories = Column(Text, nullable=True)
     business_description = Column(Text, nullable=True)
@@ -146,9 +147,9 @@ class UserAddress(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     full_name = Column(String(100), nullable=False)
-    phone = Column(String(20), nullable=False)
-    street_address = Column(String(255), nullable=False)
-    apartment = Column(String(100), nullable=True)
+    phone = Column(EncryptedString("user_addresses.phone"), nullable=False)
+    street_address = Column(EncryptedString("user_addresses.street_address"), nullable=False)
+    apartment = Column(EncryptedString("user_addresses.apartment"), nullable=True)
     city = Column(String(100), nullable=False)
     state = Column(String(100), nullable=False)
     pincode = Column(String(10), nullable=False)

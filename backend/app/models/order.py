@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 
+from app.core.crypto import EncryptedString
 from app.db.session import Base
 
 
@@ -48,9 +49,9 @@ class Order(Base):
     order_number = Column(String(50), unique=True, index=True, nullable=True)
     idempotency_key = Column(String(128), unique=True, index=True, nullable=True)
     buyer_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
-    customer_name = Column(String(100), nullable=False)
+    customer_name = Column(EncryptedString("orders.customer_name"), nullable=False)
     customer_email = Column(String(255), nullable=False)
-    shipping_address = Column(String(500), nullable=False)
+    shipping_address = Column(EncryptedString("orders.shipping_address"), nullable=False)
     total_amount = Column(Numeric(10, 2), nullable=False)
     subtotal = Column(Numeric(10, 2), nullable=True)
     shipping_fee = Column(Numeric(10, 2), nullable=False, default=0.00)
@@ -58,7 +59,7 @@ class Order(Base):
     payment_status = Column(String(20), nullable=False, default="PENDING")
     payment_method = Column(String(30), nullable=False, default="COD")
     status = Column(String(30), nullable=False, default="CONFIRMED")
-    shipping_phone = Column(String(20), nullable=True)
+    shipping_phone = Column(EncryptedString("orders.shipping_phone"), nullable=True)
     shipping_city = Column(String(100), nullable=True)
     shipping_state = Column(String(100), nullable=True)
     shipping_pincode = Column(String(10), nullable=True)

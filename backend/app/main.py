@@ -144,6 +144,10 @@ def startup_environment_validation():
                 "and must not use placeholder values."
             )
 
+    from app.core.crypto import validate_encryption_config
+
+    validate_encryption_config()
+
 
 _worker_instance = None
 _worker_thread = None
