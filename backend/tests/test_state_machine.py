@@ -141,7 +141,6 @@ def test_seller_application_disallowed_transitions(current: str, target: str):
     "current,target",
     [
         ("REQUESTED", "APPROVED"),
-        ("REQUESTED", "PROCESSED"),
         ("REQUESTED", "REJECTED"),
         ("APPROVED", "PROCESSED"),
         ("APPROVED", "REJECTED"),
@@ -154,6 +153,7 @@ def test_refund_request_allowed_transitions(current: str, target: str):
 @pytest.mark.parametrize(
     "current,target",
     [
+        ("REQUESTED", "PROCESSED"),
         ("PROCESSED", "REQUESTED"),
         ("PROCESSED", "APPROVED"),
         ("PROCESSED", "REJECTED"),

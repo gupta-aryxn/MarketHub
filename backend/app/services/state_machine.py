@@ -32,7 +32,7 @@ SELLER_APPLICATION_TRANSITIONS: dict[str, set[str]] = {
 }
 
 REFUND_REQUEST_TRANSITIONS: dict[str, set[str]] = {
-    "REQUESTED": {"APPROVED", "PROCESSED", "REJECTED"},
+    "REQUESTED": {"APPROVED", "REJECTED"},
     "APPROVED": {"PROCESSED", "REJECTED"},
     "PROCESSED": set(),
     "REJECTED": set(),

@@ -1204,6 +1204,13 @@ class RefundStatusUpdate(BaseModel):
     """Seller or Admin decision/note on a customer refund request."""
     status: str | None = None
     notes: str | None = Field(None, max_length=500)
+    gateway_transaction_id: str | None = Field(
+        None,
+        min_length=6,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9_.\-]+$",
+        description="Structured payment gateway transaction reference required when marking a refund as PROCESSED.",
+    )
 
 
 class SellerRefundResponse(BaseModel):

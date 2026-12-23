@@ -3955,34 +3955,36 @@ def update_admin_refund_status(
     if not ref:
         raise HTTPException(status_code=404, detail="Refund request not found.")
 
-    prev_status = ref.status
+    prev_status = (ref.status or "").strip().upper()
+    target_status = payload.status.strip().upper()
     validate_transition(
         "RefundRequest",
         prev_status,
-        payload.status,
+        target_status,
         REFUND_REQUEST_TRANSITIONS,
-        allow_same_state=True,
+        allow_same_state=(prev_status != "PROCESSED"),
         status_code=409,
     )
 
-    if payload.status == "PROCESSED" and prev_status != "PROCESSED":
-        has_gateway_confirmation = bool(
-            payload.notes and any(kw in payload.notes.lower() for kw in ["gateway confirmed", "stripe", "razorpay", "dispatched to bank", "txn_", "ref_"])
+    gw_tx_id = (payload.gateway_transaction_id or "").strip() or None
+    if target_status == "PROCESSED" and not gw_tx_id:
+        raise HTTPException(
+            status_code=422,
+            detail="A valid gateway_transaction_id is required to mark a refund as PROCESSED.",
         )
-        if not has_gateway_confirmation:
-            raise HTTPException(
-                status_code=409,
-                detail="No payment gateway is connected. Financial disbursement cannot be marked as PROCESSED without live gateway integration confirmation or transaction reference.",
-            )
 
-    is_status_changed = (payload.status != prev_status)
-    ref.status = payload.status
+    is_status_changed = (target_status != prev_status)
+    ref.status = target_status
     if payload.notes:
         ref.notes = payload.notes
 
+    new_audit_val = {"status": ref.status}
+    if gw_tx_id:
+        new_audit_val["gateway_transaction_id"] = gw_tx_id
+
     record_admin_audit(
         db, current_admin, "UPDATE_REFUND_STATUS", "REFUND_REQUEST",
-        ref.id, {"status": prev_status}, {"status": ref.status},
+        ref.id, {"status": prev_status}, new_audit_val,
         payload.notes or f"Admin changed refund status to {ref.status}", request
     )
 

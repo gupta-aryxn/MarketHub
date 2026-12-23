@@ -370,14 +370,14 @@ def test_admin_refund_processed_gateway_gatekeeper(client, db_session: Session):
     db_session.commit()
     db_session.refresh(ref)
 
-    # Admin tries to mark PROCESSED without live gateway
+    # Admin tries to jump REQUESTED -> PROCESSED directly
     resp = client.patch(
         f"/api/admin/refunds/{ref.id}",
         json={"status": "PROCESSED", "notes": "Manual approval without gateway"},
         headers={"Authorization": f"Bearer {admin_token}"}
     )
     assert resp.status_code == 409
-    assert "No payment gateway is connected" in resp.json()["detail"]
+    assert "Invalid RefundRequest transition" in resp.json()["detail"]
 
     # Admin can still approve
     resp_approve = client.patch(

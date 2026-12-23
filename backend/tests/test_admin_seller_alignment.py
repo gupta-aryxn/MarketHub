@@ -358,19 +358,46 @@ def test_workflow_04_admin_processes_refund_financial_authorization(alignment_en
     assert forbidden_res.status_code == 403
     assert "Financial refund review and disbursement is strictly reserved for Platform Administrators" in forbidden_res.json()["detail"]
 
-    # 2. Admin attempting PROCESSED without gateway reference fails with HTTP 409
-    missing_gw_res = client.patch(
+    # 2. Admin attempting REQUESTED -> PROCESSED directly MUST fail with HTTP 409
+    skip_res = client.patch(
         f"/api/admin/refunds/{ref.id}",
-        json={"status": "PROCESSED", "notes": "Disbursed manually"},
+        json={"status": "PROCESSED", "gateway_transaction_id": "txn_stripe_9928172"},
         headers=headers_admin,
     )
-    assert missing_gw_res.status_code == 409
-    assert "No payment gateway is connected" in missing_gw_res.json()["detail"]
+    assert skip_res.status_code == 409
+    assert "Invalid RefundRequest transition" in skip_res.json()["detail"]
 
-    # 3. Admin processing with live gateway confirmation reference succeeds
+    # 3. Admin approves refund first (REQUESTED -> APPROVED)
+    approve_res = client.patch(
+        f"/api/admin/refunds/{ref.id}",
+        json={"status": "APPROVED", "notes": "Approved for payout"},
+        headers=headers_admin,
+    )
+    assert approve_res.status_code == 200, approve_res.text
+    assert approve_res.json()["status"] == "APPROVED"
+
+    # 4. Admin attempting APPROVED -> PROCESSED with fake keyword in notes and no gateway_transaction_id fails (422)
+    missing_gw_res = client.patch(
+        f"/api/admin/refunds/{ref.id}",
+        json={"status": "PROCESSED", "notes": "ref_fake stripe razorpay"},
+        headers=headers_admin,
+    )
+    assert missing_gw_res.status_code == 422
+    assert "gateway_transaction_id" in missing_gw_res.json()["detail"]
+
+    # 5. Admin processing APPROVED -> PROCESSED with structured gateway_transaction_id succeeds and writes audit log
+    audit_count_before = (
+        db.query(models.AdminAuditLog)
+        .filter(models.AdminAuditLog.entity_type == "REFUND_REQUEST", models.AdminAuditLog.entity_id == str(ref.id))
+        .count()
+    )
     gw_success_res = client.patch(
         f"/api/admin/refunds/{ref.id}",
-        json={"status": "PROCESSED", "notes": "gateway confirmed txn_stripe_ref_9928172 dispatched to bank"},
+        json={
+            "status": "PROCESSED",
+            "gateway_transaction_id": "txn_stripe_9928172",
+            "notes": "Disbursed via payment gateway",
+        },
         headers=headers_admin,
     )
     assert gw_success_res.status_code == 200, gw_success_res.text
@@ -378,6 +405,26 @@ def test_workflow_04_admin_processes_refund_financial_authorization(alignment_en
 
     db.refresh(ref)
     assert ref.status == "PROCESSED"
+    audit_count_after = (
+        db.query(models.AdminAuditLog)
+        .filter(models.AdminAuditLog.entity_type == "REFUND_REQUEST", models.AdminAuditLog.entity_id == str(ref.id))
+        .count()
+    )
+    assert audit_count_after == audit_count_before + 1
+
+    # 6. Replaying PROCESSED -> PROCESSED MUST fail with HTTP 409 and write NO extra audit log
+    replay_res = client.patch(
+        f"/api/admin/refunds/{ref.id}",
+        json={"status": "PROCESSED", "gateway_transaction_id": "txn_stripe_9928172"},
+        headers=headers_admin,
+    )
+    assert replay_res.status_code == 409
+    audit_count_replay = (
+        db.query(models.AdminAuditLog)
+        .filter(models.AdminAuditLog.entity_type == "REFUND_REQUEST", models.AdminAuditLog.entity_id == str(ref.id))
+        .count()
+    )
+    assert audit_count_replay == audit_count_after
 
 
 # -----------------------------------------------------------------------------
