@@ -86,7 +86,7 @@ def test_google_id_token_invalid_issuer():
     }
     with patch("google.oauth2.id_token.verify_oauth2_token", return_value=mock_payload):
         with pytest.raises(GoogleAuthVerificationError) as exc_info:
-            verify_google_id_token("dummy_token")
+            verify_google_id_token("dummy_token", client_id="test-client-id.apps.googleusercontent.com")
         assert exc_info.value.status_code == 401
         assert "Invalid token issuer" in exc_info.value.message
 
@@ -101,7 +101,7 @@ def test_google_id_token_unverified_email():
     }
     with patch("google.oauth2.id_token.verify_oauth2_token", return_value=mock_payload):
         with pytest.raises(GoogleAuthVerificationError) as exc_info:
-            verify_google_id_token("dummy_token")
+            verify_google_id_token("dummy_token", client_id="test-client-id.apps.googleusercontent.com")
         assert exc_info.value.status_code == 400
         assert "email is not verified" in exc_info.value.message
 
@@ -117,7 +117,7 @@ def test_google_id_token_valid():
         "email_verified": True,
     }
     with patch("google.oauth2.id_token.verify_oauth2_token", return_value=mock_payload):
-        claims = verify_google_id_token("dummy_token")
+        claims = verify_google_id_token("dummy_token", client_id="test-client-id.apps.googleusercontent.com")
         assert claims["sub"] == "google-sub-9999"
         assert claims["email"] == "test.user@example.com"
         assert claims["name"] == "Test User"

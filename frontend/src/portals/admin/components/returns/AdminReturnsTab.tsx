@@ -155,7 +155,7 @@ export function AdminReturnsTab({
     if (!selectedRefund) return
     const trimmedTxId = gatewayTransactionId.trim()
     if (targetRefundStatus === 'PROCESSED') {
-      if (!/^[A-Za-z0-9_.\-]{6,128}$/.test(trimmedTxId)) {
+      if (!/^[A-Za-z0-9_.-]{6,128}$/.test(trimmedTxId)) {
         setActionNotice({
           type: 'error',
           message: 'A valid Gateway Transaction ID (6-128 chars: letters, numbers, _, ., -) is required to mark a refund as PROCESSED.',
