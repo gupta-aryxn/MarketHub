@@ -25,7 +25,7 @@ MarketHub is a full-stack, multi-vendor e-commerce marketplace built with **Reac
 - [H. Installation and Local Setup](#h-installation-and-local-setup)
 - [I. Environment Variables](#i-environment-variables)
 - [J. Testing and Quality](#j-testing-and-quality)
-- [K. Security](#k-security)
+- [K. Security & Dependencies Hardening](#k-security--dependencies-hardening)
 - [L. Current Limitations and Pending Features](#l-current-limitations-and-pending-features)
 - [M. Deployment](#m-deployment)
 - [N. Screenshots](#n-screenshots)
@@ -52,8 +52,8 @@ Standard single-vendor store templates break down when multiple independent sell
 - Merchants cannot list products until an administrator reviews and approves their `SellerApplication`.
 
 ### Key Highlights
-- **201** API route decorators across **19** FastAPI domain routers (`backend/app/api/router.py`).
-- **36** SQLAlchemy 2.0 ORM table models backed by **30** Alembic migrations.
+- **21** FastAPI domain routers mounted in `backend/app/api/router.py` (including SSE `events` and `newsletter`).
+- **39** SQLAlchemy 2.0 ORM table models backed by **34** Alembic migrations.
 - **INR (`₹`)** currency formatting (`frontend/src/shared/utils/currency.ts`) and reload-free Light/Dark theme switching (`ThemeContext`).
 
 ---
@@ -107,32 +107,32 @@ MarketHub is organized as a monorepo with a React SPA frontend, a modular FastAP
 ```mermaid
 flowchart TB
     Browser["User Browser (Buyer / Seller / Admin)"]
-    Nginx["Nginx / Vite Dev Server (Port 80 / 5173)"]
-    API["FastAPI Backend (Port 8000, 19 Domain Routers)"]
-    PG[("PostgreSQL 17 (36 ORM Tables)")]
+    Nginx["Nginx Unprivileged (:8080 -> :80) / Vite Dev (:5173)"]
+    API["FastAPI Backend (:8000, 21 Domain Routers)"]
+    PG[("PostgreSQL 17 (39 ORM Tables)")]
     Meili[("Meilisearch v1.12 (products index)")]
-    SyncWorker["EmbeddedSearchSyncWorkerThread (SKIP LOCKED Outbox)"]
-    RankWorker["EmbeddedHomepageRankingWorkerThread"]
+    SyncWorker["SearchSyncWorker (SKIP LOCKED Outbox)"]
+    RankWorker["HomepageRankingWorker & Privacy Maintenance"]
     LLM["Groq API (Primary) / Ollama (qwen3:4b & nomic-embed-text)"]
     SMTP["Brevo SMTP (aiosmtplib)"]
 
     Browser --> Nginx
-    Nginx -->|/api & /uploads| API
+    Nginx -->|/api, /uploads & SSE| API
     API -->|SQLAlchemy 2.0| PG
-    API -->|Keyword Search| Meili
+    API -->|Keyword Search (MEILI_SEARCH_KEY)| Meili
     API -->|AI & Embeddings| LLM
     API -->|Transactional Email| SMTP
     SyncWorker -->|Polls search_sync_outbox| PG
-    SyncWorker -->|Upsert / Delete Docs| Meili
-    RankWorker -->|Refreshes homepage_rankings_cache| PG
+    SyncWorker -->|Upsert / Delete Docs (MEILI_MASTER_KEY)| Meili
+    RankWorker -->|Refreshes rankings & purges expired tokens/IPs| PG
 ```
 
 ### Monorepo Component Breakdown
-- **Frontend Portals (`frontend/src/portals/`):** Role-specific views in `storefront/`, `seller/`, and `admin/`, sharing auth, user, support, and theme services from `frontend/src/shared/`.
-- **Backend API (`backend/app/api/`):** [router.py](backend/app/api/router.py) mounts 19 domain routers: `system`, `auth`, `user`, `products`, `categories`, `search`, `cart`, `wishlist`, `addresses`, `orders`, `checkout`, `seller`, `admin`, `stores`, `homepage`, `deals`, `support`, `webhooks`, and `telemetry`.
-- **Database & ORM (`backend/app/models/`, `backend/app/db/session.py`):** SQLAlchemy 2.0 declarative models with Alembic versioned migrations.
-- **Background Workers (`backend/app/workers/`):** Started in [main.py](backend/app/main.py) on app startup (disabled automatically when `TESTING` is active).
-- **AI & Search Services (`backend/app/services/`, `backend/app/search/`):** Decoupled search retrievers, query understanding, embedding generation, PDP AI, trend scoring, and staged catalog enrichment.
+- **Frontend Portals (`frontend/src/portals/`):** Role-specific views in `storefront/`, `seller/`, and `admin/`, sharing auth (`authService.ts` in-memory access token + `HttpOnly` refresh cookie), SSE (`useServerEvents.ts`), user/support services, and theme context from `frontend/src/shared/`.
+- **Backend API (`backend/app/api/`):** [router.py](backend/app/api/router.py) mounts 21 domain routers: `system`, `auth`, `user`, `products`, `categories`, `search`, `cart`, `wishlist`, `addresses`, `orders`, `checkout`, `seller`, `admin`, `stores`, `homepage`, `deals`, `support`, `webhooks`, `telemetry`, `events`, and `newsletter`.
+- **Database & ORM (`backend/app/models/`, `backend/app/db/session.py`):** SQLAlchemy 2.0 declarative models with Alembic versioned migrations and production `sslmode=require` validation for external PostgreSQL hosts.
+- **Background Workers (`backend/app/workers/`):** Embedded worker threads started in [main.py](backend/app/main.py) (disabled under `TESTING`) or standalone via `python -m app.workers.runner` (`WorkerRunner`), which also runs daily privacy retention maintenance (`purge_expired_auth_tokens` and `anonymize_old_admin_audit_logs`).
+- **AI, Search & Privacy Services (`backend/app/services/`, `backend/app/search/`):** Decoupled search retrievers, query understanding, embedding generation, PDP AI, trend scoring, staged catalog enrichment, and GDPR/DPDP export & erasure (`privacy_service.py`).
 
 ---
 
@@ -195,12 +195,12 @@ sequenceDiagram
 ## F. Database Architecture
 
 - **Engine:** PostgreSQL 17 (`psycopg` v3 driver) managed via SQLAlchemy 2.0 (`backend/app/db/session.py`).
-- **Schema Scale (Verified):** **36** ORM table models (`__tablename__`) across `backend/app/models/*.py` and **30** versioned Alembic migration scripts in `backend/alembic/versions/`.
+- **Schema Scale (Verified):** **39** ORM table models (`__tablename__`) across `backend/app/models/*.py` and **34** versioned Alembic migration scripts in `backend/alembic/versions/`.
 - **Model Groups:**
-  - **Users & Auth:** `User`, `SellerApplication`, `RevokedToken`, `PasswordResetToken`, `VerificationCode`, `UserAddress`.
+  - **Users & Auth:** `User`, `SellerApplication`, `RefreshToken`, `RevokedToken`, `PasswordResetToken`, `VerificationCode`, `UserAddress`.
   - **Catalog & Enrichment:** `Category`, `Product`, `ProductVariant`, `ProductReview`, `ProductReviewVote`, `InventoryAdjustment`, `SellerOffer`, `ProductEmbedding`, `ProductEnrichmentDraft`.
-  - **Commerce & Returns:** `Cart`, `CartItem`, `Wishlist`, `WishlistItem`, `Order`, `OrderItem`, `ReturnRequest`, `ReturnPickup`, `ReturnTrackingEvent`, `RefundRequest`.
-  - **Platform, Search & Telemetry:** `SupportQuery`, `SupportQueryReply`, `PlatformSetting`, `AdminAuditLog`, `SellerNotification`, `SellerAuditLog`, `HomepageRankingsCache`, `TrendingNowCache`, `SearchSyncOutbox`, `ProductDemandEvent`, `SearchDemandEvent`.
+  - **Commerce & Returns:** `Cart`, `CartItem`, `Wishlist`, `WishlistItem`, `IdempotencyKey`, `Order`, `OrderItem`, `ReturnRequest`, `ReturnPickup`, `ReturnTrackingEvent`, `RefundRequest`.
+  - **Platform, Search & Telemetry:** `SupportQuery`, `SupportQueryReply`, `NewsletterSubscriber`, `PlatformSetting`, `AdminAuditLog`, `SellerNotification`, `SellerAuditLog`, `HomepageRankingsCache`, `TrendingNowCache`, `SearchSyncOutbox`, `ProductDemandEvent`, `SearchDemandEvent`.
 - **Transaction & Migration Management:**
   - Critical inventory and outbox operations run inside single SQLAlchemy transactions with `with_for_update()` / `with_for_update(skip_locked=True)`.
   - Schema changes are applied via `alembic upgrade head` (and automatically on container start when `RUN_MIGRATIONS_ON_START=true` in `backend/docker-entrypoint.sh`).
@@ -213,32 +213,34 @@ sequenceDiagram
 MarketHub/
 ├── .github/
 │   └── workflows/
-│       ├── backend-ci.yml              # Ruff lint, pytest unit/integration, Postgres concurrency job
-│       └── frontend-ci.yml             # ESLint, Vitest, tsc + Vite build, Playwright E2E
+│       ├── backend-ci.yml              # pip-audit, Ruff lint & security gate, Compose config, gitleaks, pytest, Postgres concurrency
+│       └── frontend-ci.yml             # npm audit, ESLint, Vitest, tsc + Vite build, Playwright E2E
 ├── backend/
 │   ├── alembic/
 │   │   ├── env.py
-│   │   └── versions/                   # 30 Alembic migration scripts
+│   │   └── versions/                   # 34 Alembic migration scripts
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── router.py               # Central router mounting 19 domain routers
-│   │   │   └── routes/                 # addresses, admin, auth, cart, categories, checkout, deals, etc.
-│   │   ├── core/                       # config.py, dependencies.py, security.py
-│   │   ├── db/session.py               # SQLAlchemy engine, SessionLocal, Base, get_db
+│   │   │   ├── router.py               # Central router mounting 21 domain routers
+│   │   │   └── routes/                 # addresses, admin, auth, cart, checkout, events, newsletter, orders, seller, user, etc.
+│   │   ├── core/                       # config.py, dependencies.py, security.py, cache.py, observability.py
+│   │   ├── db/session.py               # SQLAlchemy engine, SessionLocal, Base, get_db, prod sslmode/role guards
 │   │   ├── integrations/               # email_templates.py, notifications.py, shipping_providers.py
-│   │   ├── models/                     # 36 SQLAlchemy ORM models
+│   │   ├── models/                     # 39 SQLAlchemy ORM models
 │   │   ├── schemas/                    # Pydantic v2 request/response schemas
 │   │   ├── search/                     # hybrid search, Meilisearch client, embeddings, outbox sync
-│   │   ├── services/                   # cart, order, offer, AI, enrichment, trending, ranking services
-│   │   ├── workers/                    # search_sync_worker.py, ranking_worker.py
-│   │   └── main.py                     # FastAPI app entrypoint & embedded worker lifecycle
+│   │   ├── services/                   # cart, order, offer, privacy, AI, enrichment, trending, ranking services
+│   │   ├── workers/                    # runner.py, search_sync_worker.py, ranking_worker.py
+│   │   └── main.py                     # FastAPI app entrypoint, prod guards & embedded worker lifecycle
 │   ├── cli/                            # create_admin, publish_enrichment_drafts, reindex/reconcile, seed_*
 │   ├── scripts/                        # Catalog audit & helper scripts
-│   ├── tests/                          # 101 test_*.py files (795 collected tests)
-│   ├── Dockerfile
+│   ├── tests/                          # 115 test_*.py files (unit, integration, security, search)
+│   ├── Dockerfile                      # Pinned python:3.13-slim@sha256 + hashed lockfile install
 │   ├── docker-entrypoint.sh
-│   ├── pyproject.toml                  # Pytest, Ruff & Mypy configuration
-│   └── requirements.txt
+│   ├── pyproject.toml                  # Pytest & Ruff configuration
+│   ├── requirements.txt                # Human-readable direct dependencies
+│   ├── requirements-torch.lock         # SHA-256 hashed CPU PyTorch lockfile
+│   └── requirements.lock               # SHA-256 hashed runtime & test lockfile
 ├── frontend/
 │   ├── public/                         # Static assets
 │   ├── src/
@@ -247,23 +249,25 @@ MarketHub/
 │   │   │   ├── admin/                  # Admin portal routes, layout, pages, components
 │   │   │   ├── seller/                 # Seller onboarding, dashboard, components
 │   │   │   └── storefront/             # Buyer catalog, PDP, cart, checkout, orders, wishlist
-│   │   ├── shared/                     # Auth, user/support services, ThemeContext, shared UI/utils
+│   │   ├── shared/                     # Auth, SSE (useServerEvents), user/support services, ThemeContext
 │   │   └── styles/                     # variables.css, global.css, component stylesheets
 │   ├── tests/
 │   │   ├── unit/                       # Vitest unit tests
 │   │   ├── integration/                # Vitest integration tests
 │   │   └── e2e/                        # Playwright E2E tests (markethub.spec.ts)
-│   ├── Dockerfile
-│   ├── nginx.conf
+│   ├── Dockerfile                      # Unprivileged Nginx (:8080) with pinned @sha256 digests
+│   ├── nginx.conf                      # Security headers, CSP, unbuffered SSE proxy, port 8080
 │   ├── package.json
 │   └── vite.config.ts
 ├── infrastructure/
 │   ├── docker/
-│   │   ├── docker-compose.yml          # Development stack
-│   │   └── docker-compose.prod.yml     # Production stack (Nginx + isolated data network)
-│   └── scripts/                        # PostgreSQL backup scripts (schema managed via backend/alembic)
+│   │   ├── docker-compose.yml          # Development stack (pinned postgres:17-alpine & meilisearch:v1.12 digests)
+│   │   └── docker-compose.prod.yml     # Hardened production stack (Nginx :8080 + isolated data network)
+│   └── scripts/                        # Encrypted PostgreSQL backup scripts & create_app_db_role.sql template
 ├── .env.example
 ├── backend/.env.example
+├── pyrefly.toml                        # Pyrefly IDE type-checker configuration
+├── pyrightconfig.json                  # Pyright/Pylance IDE configuration
 ├── LICENSE
 └── README.md
 ```
@@ -318,11 +322,13 @@ cd backend
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
+pip install --no-deps --require-hashes -r requirements-torch.lock
+pip install --no-deps --require-hashes -r requirements.lock
 alembic upgrade head
 python -m cli.create_admin
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+*(Note: `requirements-torch.lock` pins CPU-only `torch==2.16.0+cpu` hashes for **Python 3.13 on Linux & Windows**; macOS or other Python versions require platform-appropriate wheels. For IDE type-checking, `pyrightconfig.json` configures Pyright/Pylance against `backend/.venv` and `pyrefly.toml` configures Pyrefly.)*
 
 **Frontend:**
 ```bash
@@ -415,12 +421,10 @@ pytest tests/ \
   --ignore=tests/test_groq_llm_integration.py \
   --ignore=tests/test_email_integration.py \
   --ignore=tests/test_meilisearch_client.py \
-  --ignore=tests/test_meilisearch_outbox_resilience.py \
   --ignore=tests/test_reconciliation.py \
   --ignore=tests/test_reindex.py \
   --ignore=tests/test_search_service.py \
   --ignore=tests/test_search_sync.py \
-  --ignore=tests/test_search_accuracy.py \
   --ignore=tests/test_search_relevance.py \
   --ignore=tests/test_search_optimization_phase_1.py \
   --ignore=tests/search/test_search_compatibility.py \
@@ -430,14 +434,13 @@ pytest tests/ \
   --ignore=tests/test_intelligent_discovery.py \
   --ignore=tests/test_persistent_outbox.py \
   --ignore=tests/test_stage_7_e2e_audit.py \
-  --ignore=tests/test_phase_1_verification.py \
   -q --tb=short
 ```
 
 **Frontend (`frontend/`):**
 ```bash
 npm run lint
-npm test
+npm test        # 7 test files (16 tests)
 npm run build
 npm run test:e2e
 ```
@@ -456,24 +459,30 @@ npm run test:e2e
 
 ---
 
-## K. Security
+## K. Security & Dependencies Hardening
 
-- **Password Hashing:** Argon2id (`pwdlib` / `argon2-cffi`).
-- **JWT Sessions & Revocation:** HS256 JWTs with unique `jti` claims, persistent `RevokedToken` blocklist on logout, and automatic rejection of tokens issued prior to `tokens_revoked_at` or `password_changed_at`.
-- **Role-Based Access Control:** Strict separation of `BUYER`, `SELLER` (must hold an `APPROVED` `SellerApplication`), and `ADMIN` routes.
-- **Rate Limiting & Proxy Validation:** SlowAPI rate limiting on auth/public endpoints (`RATE_LIMIT_LOGIN`, `RATE_LIMIT_SIGNUP`, `RATE_LIMIT_DEFAULT`) with `TRUSTED_PROXY_CIDRS` validation before trusting `X-Forwarded-For`.
-- **Webhook Verification:** Constant-time HMAC comparison (`hmac.compare_digest`) against `SHIPROCKET_WEBHOOK_SECRET`.
-- **Environment-Based Secrets:** `.env` and `backend/.env` are gitignored; `JWT_SECRET_KEY` is mandatory at backend startup.
-- **Production Network Isolation:** `docker-compose.prod.yml` enforces required secrets (`:?`) and isolates PostgreSQL and Meilisearch on an internal Docker network without host port bindings.
+### Application & Privacy Controls
+- **Password & OTP Hashing:** Argon2id (`pwdlib` / `argon2-cffi`) for passwords; SHA-256 hashing + 5-attempt lockout on email/phone verification OTPs.
+- **Sessions, JWT & CSRF:** Short-lived HS256 JWTs (`iss`/`aud`/`jti`) held in-memory on the client (`authService.ts`), paired with `HttpOnly` rotating refresh cookies (`POST /api/auth/refresh`) with family reuse detection, `Origin`/`Referer` validation, and persistent `RevokedToken` blocklists.
+- **Role & Financial Controls:** Strict `BUYER` / `APPROVED` `SELLER` / `ADMIN` isolation; refund transitions enforce `REQUESTED -> APPROVED -> PROCESSED` with a structured `gateway_transaction_id` and `FOR UPDATE` locking.
+- **Production Fail-Closed Guards:** `ENVIRONMENT=production` requires `>=32`-char non-placeholder `JWT_SECRET_KEY`, disables `/docs`, `/redoc`, `/openapi.json`, and `/metrics` by default, gates live PDP AI LLMs behind `ENABLE_LIVE_PDP_AI_LLM`, and enforces `sslmode=require` for external PostgreSQL hosts.
+- **GDPR / DPDP Readiness:** Self-serve JSON data export (`GET /api/user/export`), erasure cascade across orders/support/newsletter/Meilisearch (`POST /api/user/delete-account`), and periodic token/audit-IP cleanup in `WorkerRunner`.
 
-**Deployment Consideration:** Nginx in `docker-compose.prod.yml` listens on HTTP port `80` only. Place an external TLS-terminating reverse proxy or load balancer in front of port `80` in production.
+### Dependencies & Supply-Chain Hardening
+- **`backend/requirements.txt`:** Human-readable direct dependency list.
+- **`backend/requirements-torch.lock` & `backend/requirements.lock`:** SHA-256 hashed lockfiles (CPU-only PyTorch + pinned runtime/test dependencies) installed in `backend/Dockerfile` and `.github/workflows/backend-ci.yml` via `pip install --no-deps --require-hashes` + `pip check`.
+- **Container & CI Pinning:** Docker base/service images (`python:3.13-slim`, `node:22-alpine`, `nginxinc/nginx-unprivileged:1.27-alpine`, `postgres:17-alpine`, `getmeili/meilisearch:v1.12`, `gitleaks:v8.24.2`) are pinned to `@sha256:` digests; GitHub Actions (`checkout`, `setup-python`, `setup-node`) are pinned to full commit SHAs with `permissions: contents: read`.
+- **CI Security Gates:** `pip-audit` (backend lockfiles), `npm audit --audit-level=high` (frontend), `ruff check` + high-severity Ruff `S` security rules, `docker compose config --quiet`, and `gitleaks --no-git`.
+- **Container & Backup Hardening:** Unprivileged Nginx (`:8080`), `no-new-privileges:true`, `cap_drop: [ALL]`, resource limits, and `age`/`gpg`-encrypted backups in `infrastructure/scripts/backup_postgres.sh`.
+
+**Deployment Consideration:** Nginx in `docker-compose.prod.yml` listens on HTTP port `8080` (mapped to host `80`). Place an external TLS-terminating reverse proxy or load balancer in front of it in production.
 
 ---
 
 ## L. Current Limitations and Pending Features
 
-1. **Online Prepaid Payment Gateway Pending:** `POST /api/orders` and `CheckoutModal.tsx` support `COD` and `PREPAID_PENDING`, but no live payment gateway (such as Razorpay or Stripe) is integrated to process online payments or transition `PREPAID_PENDING` to `PAID`.
-2. **Newsletter Subscription Not Implemented:** `NewsletterSection.tsx` is mounted in `StorefrontRoutes.tsx` but returns `null` until a backend newsletter endpoint and database model are implemented.
+1. **Online Prepaid Payment Gateway Pending:** `POST /api/orders` and `CheckoutModal.tsx` support `COD` and `PREPAID_PENDING`, but no live payment gateway (such as Razorpay or Stripe) is integrated yet to process online payments or verify `gateway_transaction_id` via live API.
+2. **Newsletter UI Hidden:** Backend double opt-in newsletter routes (`backend/app/api/routes/newsletter.py`, `NewsletterSubscriber`) are implemented and tested, while `NewsletterSection.tsx` is currently hidden in the storefront UI.
 3. **Playwright E2E Tests Not Run in Audit:** The 3 Playwright tests in `frontend/tests/e2e/markethub.spec.ts` were not executed during the latest audit.
 4. **Live External Services Not Verified in Audit:** Live Meilisearch indexing/search, PostgreSQL `FOR UPDATE` concurrency tests, Groq/Ollama LLM calls, and Brevo SMTP email delivery were excluded in the sandboxed audit run.
 5. **Backend Formatting Drift:** `ruff format --check app tests` currently reports 172 files needing formatting.
