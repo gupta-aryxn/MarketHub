@@ -100,3 +100,34 @@ def test_mh30_requirements_lockfile_exists_and_pinned():
         assert len(pkg_lines) >= 1
         assert len(hash_lines) >= 1
         assert all("==" in ln for ln in pkg_lines), f"Unpinned line in {lock_path.name}"
+
+
+def test_aud_m2_allowed_hosts_and_trusted_host_middleware():
+    from fastapi import FastAPI
+    from fastapi.middleware.trustedhost import TrustedHostMiddleware
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_allowed_hosts
+
+    # Dev includes localhost, 127.0.0.1, testserver
+    dev_hosts = get_allowed_hosts("development", "")
+    assert "testserver" in dev_hosts
+    assert "localhost" in dev_hosts
+
+    # Production includes localhost/127.0.0.1 for healthchecks + configured hosts
+    prod_hosts = get_allowed_hosts("production", "api.markethub.example")
+    assert prod_hosts == ["localhost", "127.0.0.1", "api.markethub.example"]
+    assert get_allowed_hosts("production", "") == []
+
+    # TrustedHostMiddleware allows configured host and localhost, rejects spoofed Host with 400
+    mini_app = FastAPI()
+    mini_app.add_middleware(TrustedHostMiddleware, allowed_hosts=prod_hosts)
+
+    @mini_app.get("/")
+    def root():
+        return {"ok": True}
+
+    c = TestClient(mini_app)
+    assert c.get("/", headers={"Host": "api.markethub.example"}).status_code == 200
+    assert c.get("/", headers={"Host": "localhost:8000"}).status_code == 200
+    assert c.get("/", headers={"Host": "evil.example"}).status_code == 400

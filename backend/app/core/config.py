@@ -79,6 +79,19 @@ def get_cors_settings(environment: str, raw_origins: str) -> tuple[list[str], st
 
 CORS_ORIGINS, CORS_ORIGIN_REGEX = get_cors_settings(ENVIRONMENT, os.getenv("CORS_ORIGINS", ""))
 
+
+def get_allowed_hosts(environment: str, raw_hosts: str) -> list[str]:
+    """Return allowed Host header values; include localhost/127.0.0.1 for container healthchecks."""
+    custom_hosts = [h.strip() for h in raw_hosts.split(",") if h.strip()]
+    if environment.strip().lower() == "production":
+        if not custom_hosts:
+            return []
+        return list(dict.fromkeys(["localhost", "127.0.0.1", *custom_hosts]))
+    return list(dict.fromkeys(["localhost", "127.0.0.1", "testserver", *custom_hosts]))
+
+
+ALLOWED_HOSTS = get_allowed_hosts(ENVIRONMENT, os.getenv("ALLOWED_HOSTS", ""))
+
 # Brevo SMTP Configuration
 BREVO_SMTP_HOST = os.getenv("BREVO_SMTP_HOST", "smtp-relay.brevo.com")
 BREVO_SMTP_PORT = int(os.getenv("BREVO_SMTP_PORT", "587"))

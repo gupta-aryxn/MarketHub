@@ -13,6 +13,7 @@ import threading
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
@@ -28,6 +29,7 @@ load_dotenv()
 
 from app.api.router import api_router  # noqa: E402
 from app.core.config import (  # noqa: E402
+    ALLOWED_HOSTS,
     CORS_ORIGIN_REGEX,
     CORS_ORIGINS,
     ENVIRONMENT,
@@ -91,6 +93,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if _is_production_env and ALLOWED_HOSTS:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
 # SlowAPI Limiter Middleware
 app.state.limiter = limiter
