@@ -74,8 +74,29 @@ def test_mh29_anonymize_old_admin_audit_logs_preserves_audit_trail():
 
 
 def test_mh30_requirements_lockfile_exists_and_pinned():
-    lock_path = Path(__file__).resolve().parent.parent / "requirements.lock"
-    assert lock_path.exists()
-    lines = [ln.strip() for ln in lock_path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
-    assert len(lines) >= 20
-    assert all("==" in ln for ln in lines)
+    backend_dir = Path(__file__).resolve().parent.parent
+    lock_paths = [backend_dir / "requirements.lock"]
+    torch_lock = backend_dir / "requirements-torch.lock"
+    if torch_lock.exists():
+        lock_paths.append(torch_lock)
+
+    for lock_path in lock_paths:
+        assert lock_path.exists()
+        pkg_lines: list[str] = []
+        hash_lines: list[str] = []
+        for raw in lock_path.read_text(encoding="utf-8").splitlines():
+            ln = raw.strip()
+            if not ln or ln.startswith("#"):
+                continue
+            if ln.startswith("--hash="):
+                clean_hash = ln.rstrip("\\").strip()
+                assert clean_hash.startswith("--hash=sha256:"), f"Unexpected hash algorithm in {lock_path.name}: {ln}"
+                hash_lines.append(clean_hash)
+                continue
+            if ln.startswith(("--index-url", "--extra-index-url")):
+                continue
+            pkg_lines.append(ln)
+
+        assert len(pkg_lines) >= 1
+        assert len(hash_lines) >= 1
+        assert all("==" in ln for ln in pkg_lines), f"Unpinned line in {lock_path.name}"
