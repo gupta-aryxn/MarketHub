@@ -261,8 +261,7 @@ MarketHub/
 │   ├── docker/
 │   │   ├── docker-compose.yml          # Development stack
 │   │   └── docker-compose.prod.yml     # Production stack (Nginx + isolated data network)
-│   └── postgres/
-│       └── 01_init.sql                 # Initial PostgreSQL bootstrap script
+│   └── scripts/                        # PostgreSQL backup scripts (schema managed via backend/alembic)
 ├── .env.example
 ├── backend/.env.example
 ├── LICENSE

@@ -51,7 +51,13 @@ def verify_google_id_token(
     if not token or not isinstance(token, str) or not token.strip():
         raise GoogleAuthVerificationError("ID token is required", status_code=400)
 
-    expected_client_id = client_id or GOOGLE_CLIENT_ID or None
+    expected_client_id = (client_id if client_id is not None else GOOGLE_CLIENT_ID) or ""
+    expected_client_id = expected_client_id.strip()
+    if not expected_client_id:
+        raise GoogleAuthVerificationError(
+            "Google authentication is not configured on this server.",
+            status_code=503,
+        )
     adapter = request_adapter or _request_adapter
 
     try:

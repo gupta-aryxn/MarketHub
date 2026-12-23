@@ -1,9 +1,12 @@
 """User Profile, Account Settings, Preferences, and Security Management routes."""
 
+import hashlib
+import hmac
 import logging
 import os
 import re
 import secrets
+import threading
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
@@ -12,6 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
+from app.core.config import MAX_IMAGE_UPLOAD_BYTES
 from app.core.dependencies import get_current_user, get_db, rate_limit_auth, security
 from app.core.security import (
     hash_password,
@@ -38,6 +42,7 @@ from app.schemas.auth import (
     UserProfileUpdate,
     UserResponse,
 )
+from app.services.product_service import detect_image_type
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +180,38 @@ ALLOWED_IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": 
 MAX_AVATAR_SIZE = 5 * 1024 * 1024  # 5 MB
 
 
+MAX_OTP_FAILED_ATTEMPTS = 5
+_OTP_FAILED_ATTEMPTS: dict[int, int] = {}
+_OTP_ATTEMPTS_LOCK = threading.Lock()
+
+
+def _hash_otp_code(raw_code: str) -> str:
+    """Compute SHA-256 hex digest of an OTP code so plaintext codes are never persisted."""
+    return hashlib.sha256(raw_code.strip().encode("utf-8")).hexdigest()
+
+
+def _record_otp_failure_and_maybe_invalidate(
+    db: Session,
+    record: VerificationCode,
+    now: datetime,
+) -> bool:
+    """Increment failed attempt counter for an OTP record and invalidate it after 5 failures."""
+    with _OTP_ATTEMPTS_LOCK:
+        attempts = _OTP_FAILED_ATTEMPTS.get(record.id, 0) + 1
+        if attempts >= MAX_OTP_FAILED_ATTEMPTS:
+            _OTP_FAILED_ATTEMPTS.pop(record.id, None)
+            record.used_at = now
+            db.commit()
+            return True
+        _OTP_FAILED_ATTEMPTS[record.id] = attempts
+        return False
+
+
+def _clear_otp_failures(record_id: int) -> None:
+    with _OTP_ATTEMPTS_LOCK:
+        _OTP_FAILED_ATTEMPTS.pop(record_id, None)
+
+
 @router.post("/api/user/profile-picture")
 async def upload_profile_picture(
     file: UploadFile = File(...),
@@ -182,21 +219,26 @@ async def upload_profile_picture(
     db: Session = Depends(get_db),
 ):
     """Upload and set avatar image for current user account."""
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
+    file_bytes = await file.read(MAX_IMAGE_UPLOAD_BYTES + 1)
+    if len(file_bytes) > MAX_IMAGE_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Image size exceeds the 5 MB limit.",
+        )
+    if len(file_bytes) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty.",
+        )
+
+    ext = detect_image_type(file_bytes)
+    if not ext or ext not in ("jpg", "jpeg", "png", "webp"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid image format. Supported formats: JPEG, PNG, WebP.",
         )
 
-    file_bytes = await file.read()
-    if len(file_bytes) > MAX_AVATAR_SIZE:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Image size exceeds the 5 MB limit.",
-        )
-
-    ext = ALLOWED_IMAGE_TYPES[file.content_type]
-    filename = f"avatar_{current_user.id}_{secrets.token_hex(8)}{ext}"
+    filename = f"avatar_{current_user.id}_{secrets.token_hex(8)}.{ext}"
     dest_path = os.path.join(AVATAR_UPLOAD_DIR, filename)
 
     with open(dest_path, "wb") as f:
@@ -318,7 +360,7 @@ def request_email_update(
     record = VerificationCode(
         user_id=current_user.id,
         target=clean_email,
-        code=code,
+        code=_hash_otp_code(code),
         verification_type="EMAIL_UPDATE",
         expires_at=now + timedelta(minutes=15),
     )
@@ -340,8 +382,10 @@ def request_email_update(
 
 
 @router.post("/api/user/email/verify-update", response_model=UserResponse)
+@rate_limit_auth("5/minute")
 def verify_email_update(
     payload: EmailUpdateVerify,
+    request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -356,7 +400,6 @@ def verify_email_update(
             VerificationCode.user_id == current_user.id,
             VerificationCode.target == clean_email,
             VerificationCode.verification_type == "EMAIL_UPDATE",
-            VerificationCode.code == clean_code,
             VerificationCode.used_at.is_(None),
         )
         .order_by(VerificationCode.id.desc())
@@ -378,6 +421,18 @@ def verify_email_update(
             detail="Verification code has expired. Please request a new one.",
         )
 
+    if not hmac.compare_digest(record.code, _hash_otp_code(clean_code)):
+        invalidated = _record_otp_failure_and_maybe_invalidate(db, record, now)
+        if invalidated:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Too many failed verification attempts. Please request a new code.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used verification code.",
+        )
+
     # Double check uniqueness before final commit
     conflict = db.query(User).filter(func.lower(User.email) == clean_email, User.id != current_user.id).first()
     if conflict:
@@ -386,6 +441,7 @@ def verify_email_update(
             detail="This email address was recently registered by another account.",
         )
 
+    _clear_otp_failures(record.id)
     current_user.email = clean_email
     record.used_at = now
     db.commit()
@@ -427,22 +483,24 @@ def request_phone_update(
     record = VerificationCode(
         user_id=current_user.id,
         target=raw_phone,
-        code=otp,
+        code=_hash_otp_code(otp),
         verification_type="PHONE_UPDATE",
         expires_at=now + timedelta(minutes=10),
     )
     db.add(record)
     db.commit()
 
-    logger.info("OTP generated for user #%s phone %s: %s", current_user.id, raw_phone, otp)
+    logger.info("Phone verification OTP generated for user #%s", current_user.id)
 
     # In development/test mode, or if SMS provider not configured, returns confirmation
     return {"message": f"OTP sent to {raw_phone}. Please enter the 6-digit code to verify."}
 
 
 @router.post("/api/user/phone/verify-update", response_model=UserResponse)
+@rate_limit_auth("5/minute")
 def verify_phone_update(
     payload: PhoneUpdateVerify,
+    request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -457,7 +515,6 @@ def verify_phone_update(
             VerificationCode.user_id == current_user.id,
             VerificationCode.target == raw_phone,
             VerificationCode.verification_type == "PHONE_UPDATE",
-            VerificationCode.code == clean_code,
             VerificationCode.used_at.is_(None),
         )
         .order_by(VerificationCode.id.desc())
@@ -479,6 +536,19 @@ def verify_phone_update(
             detail="Phone verification OTP has expired. Please request a new one.",
         )
 
+    if not hmac.compare_digest(record.code, _hash_otp_code(clean_code)):
+        invalidated = _record_otp_failure_and_maybe_invalidate(db, record, now)
+        if invalidated:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Too many failed verification attempts. Please request a new OTP.",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired phone verification OTP.",
+        )
+
+    _clear_otp_failures(record.id)
     current_user.phone = raw_phone
     record.used_at = now
     db.commit()

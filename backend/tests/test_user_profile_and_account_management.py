@@ -253,15 +253,25 @@ def test_email_update_flow(db, client):
     )
     assert res_taken.status_code == 409
 
-    # 3. Request update to valid new email -> 200
-    res_valid = client.post(
-        "/api/user/email/request-update",
-        headers=headers,
-        json={"new_email": "brandnew@example.com"},
-    )
-    assert res_valid.status_code == 200
+    captured_codes: list[str] = []
 
-    # Locate generated OTP in verification_codes table
+    def _capture_email_otp(**kwargs):
+        captured_codes.append(kwargs["code"])
+        return True, "sent"
+
+    # 3. Request update to valid new email -> 200
+    from unittest.mock import patch
+    with patch("app.api.routes.user.send_verification_code_notification", side_effect=_capture_email_otp):
+        res_valid = client.post(
+            "/api/user/email/request-update",
+            headers=headers,
+            json={"new_email": "brandnew@example.com"},
+        )
+    assert res_valid.status_code == 200
+    assert len(captured_codes) == 1
+    code = captured_codes[0]
+
+    # Locate generated OTP in verification_codes table and confirm it is hashed
     otp_record = (
         db.query(VerificationCode)
         .filter(
@@ -272,7 +282,8 @@ def test_email_update_flow(db, client):
         .first()
     )
     assert otp_record is not None
-    code = otp_record.code
+    assert otp_record.code != code
+    assert len(otp_record.code) == 64
 
     # 4. Attempt verify with wrong code -> 400
     res_wrong = client.post(
@@ -322,11 +333,13 @@ def test_phone_update_flow(db, client):
     assert res_bad.status_code in (400, 422)
 
     # 2. Valid phone -> 200
-    res_req = client.post(
-        "/api/user/phone/request-update",
-        headers=headers,
-        json={"new_phone": "+919876543210"},
-    )
+    from unittest.mock import patch
+    with patch("app.api.routes.user.secrets.randbelow", return_value=234567):
+        res_req = client.post(
+            "/api/user/phone/request-update",
+            headers=headers,
+            json={"new_phone": "+919876543210"},
+        )
     assert res_req.status_code == 200
 
     otp_record = (
@@ -339,12 +352,13 @@ def test_phone_update_flow(db, client):
         .first()
     )
     assert otp_record is not None
+    assert otp_record.code != "334567"
 
     # 3. Verify OTP -> 200
     res_verify = client.post(
         "/api/user/phone/verify-update",
         headers=headers,
-        json={"new_phone": "+919876543210", "code": otp_record.code},
+        json={"new_phone": "+919876543210", "code": "334567"},
     )
     assert res_verify.status_code == 200
     assert res_verify.json()["phone"] == "+919876543210"

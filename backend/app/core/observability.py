@@ -120,7 +120,9 @@ def setup_metrics(app: Any) -> bool:
     global _metrics_initialized
     if _metrics_initialized:
         return True
-    enabled = os.getenv("METRICS_ENABLED", "true" if METRICS_ENABLED else "false").lower() in ("true", "1", "yes")
+    is_prod = os.getenv("ENVIRONMENT", "development").strip().lower() == "production"
+    default_enabled = "false" if is_prod else ("true" if METRICS_ENABLED else "false")
+    enabled = os.getenv("METRICS_ENABLED", default_enabled).lower() in ("true", "1", "yes")
     if os.getenv("TESTING") or not enabled:
         return False
 

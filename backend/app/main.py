@@ -29,6 +29,7 @@ from app.api.router import api_router  # noqa: E402
 from app.core.config import (  # noqa: E402
     CORS_ORIGIN_REGEX,
     CORS_ORIGINS,
+    ENVIRONMENT,
 )
 from app.models.admin import PlatformSetting  # noqa: E402
 
@@ -69,12 +70,15 @@ def get_seller_reapplication_cooldown_days(db: Session) -> int:
 # FastAPI Application Bootstrap
 # -----------------------------------------------------------------------------
 
+_is_production_env = ENVIRONMENT == "production"
+
 app = FastAPI(
     title="MarketHub API",
     description="Multi-Vendor E-Commerce Platform API",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if _is_production_env else "/docs",
+    redoc_url=None if _is_production_env else "/redoc",
+    openapi_url=None if _is_production_env else "/openapi.json",
 )
 
 # CORS Middleware
@@ -106,13 +110,24 @@ def startup_environment_validation():
     missing = []
     if not os.getenv("DATABASE_URL"):
         missing.append("DATABASE_URL")
-    if not (os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY")):
+    jwt_secret = (os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY") or "").strip()
+    if not jwt_secret:
         missing.append("JWT_SECRET_KEY (or SECRET_KEY)")
     if missing:
         raise RuntimeError(
             f"MarketHub startup failed: Missing required environment variables: {', '.join(missing)}. "
             "Please check backend/.env against backend/.env.example."
         )
+
+    env_mode = os.getenv("ENVIRONMENT", ENVIRONMENT).strip().lower()
+    if env_mode == "production":
+        lowered = jwt_secret.lower()
+        placeholders = ("replace_with_", "your_secure", "changeme", "development_jwt_secret")
+        if len(jwt_secret) < 32 or any(marker in lowered for marker in placeholders):
+            raise RuntimeError(
+                "MarketHub production startup failed: JWT_SECRET_KEY/SECRET_KEY must be at least 32 characters "
+                "and must not use placeholder values."
+            )
 
 
 _worker_instance = None

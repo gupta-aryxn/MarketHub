@@ -56,6 +56,7 @@ backend/.venv/
 *.sqlite
 *.sqlite3
 *.dump
+infrastructure/postgres/01_init.sql
 
 # User uploaded/private files
 backend/private_uploads/

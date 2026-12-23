@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import (
     get_current_user,
     get_optional_current_user,
+    rate_limit_auth,
     security,
 )
 from app.db.session import get_db
@@ -625,8 +626,10 @@ def get_similar_products_endpoint(
 
 
 @router.get("/api/products/{product_id}/ai-compare", response_model=AICompareResponse)
+@rate_limit_auth("10/minute")
 def get_product_ai_compare_endpoint(
     product_id: int,
+    request: Request = None,
     compare_ids: str | None = Query(None, description="Optional comma-separated product IDs to compare against (max 2)"),
     db: Session = Depends(get_db),
 ):
@@ -645,9 +648,11 @@ def get_product_ai_compare_endpoint(
 
 
 @router.post("/api/products/{product_id}/ask-ai", response_model=ProductAskAIResponse)
+@rate_limit_auth("10/minute")
 def ask_product_ai_endpoint(
     product_id: int,
     payload: ProductAskAIRequest,
+    request: Request = None,
     db: Session = Depends(get_db),
 ):
     """Answer a customer question grounded strictly in product catalog details & buyer reviews."""

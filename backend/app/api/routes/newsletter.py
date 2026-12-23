@@ -100,7 +100,7 @@ def subscribe_newsletter(
         send_newsletter_confirmation_email(normalized_email, confirm_url, unsubscribe_url)
 
     return {
-        "message": "Check your inbox to confirm your subscription.",
+        "message": "If this email is eligible, a confirmation link has been sent to your inbox.",
     }
 
 

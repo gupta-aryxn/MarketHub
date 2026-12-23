@@ -786,9 +786,12 @@ def verify_password_reset_token(
     token_digest = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc)
 
-    token_record = db.query(PasswordResetToken).filter(
-        PasswordResetToken.token_hash == token_digest,
-    ).first()
+    token_record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_digest)
+        .with_for_update()
+        .first()
+    )
 
     if not token_record or token_record.used_at is not None:
         raise HTTPException(
@@ -826,9 +829,12 @@ def confirm_password_reset(
     token_digest = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc)
 
-    token_record = db.query(PasswordResetToken).filter(
-        PasswordResetToken.token_hash == token_digest,
-    ).first()
+    token_record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_digest)
+        .with_for_update()
+        .first()
+    )
 
     if not token_record or token_record.used_at is not None:
         raise HTTPException(
