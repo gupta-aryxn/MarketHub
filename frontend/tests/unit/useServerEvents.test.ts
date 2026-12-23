@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup } from '@testing-library/react'
 import React from 'react'
 import { parseSseFrames, useServerEvents, type ServerEventEnvelope } from '../../src/shared/hooks/useServerEvents'
+import { saveToken, clearToken } from '../../src/shared/services/authService'
 
 describe('parseSseFrames', () => {
   it('parses SSE events, ignores ping comments, and preserves incomplete remainder', () => {
@@ -22,12 +23,12 @@ describe('parseSseFrames', () => {
 
 describe('useServerEvents', () => {
   beforeEach(() => {
-    sessionStorage.setItem('markethub_auth_token', 'test-jwt-token')
+    saveToken('test-jwt-token')
   })
 
   afterEach(() => {
     cleanup()
-    sessionStorage.clear()
+    clearToken()
     vi.restoreAllMocks()
   })
 
