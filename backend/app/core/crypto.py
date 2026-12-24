@@ -113,9 +113,17 @@ def encrypt_value(plaintext: str, *, aad: bytes | None = None) -> str:
     return f"{ENC_PREFIX}{active_key_id}:{encoded}"
 
 
-def decrypt_value(stored: str, *, aad: bytes | None = None) -> str:
-    """Decrypt a versioned AEAD envelope, or return legacy plaintext if unprefixed."""
+def is_strict_decrypt_enabled() -> bool:
+    """Return True when unprefixed legacy plaintext must be rejected on decrypt."""
+    return os.getenv("APP_ENCRYPTION_STRICT_DECRYPT", "false").strip().lower() in ("true", "1", "yes")
+
+
+def decrypt_value(stored: str, *, aad: bytes | None = None, strict: bool | None = None) -> str:
+    """Decrypt a versioned AEAD envelope, or return legacy plaintext unless strict mode is enabled."""
     if not is_encrypted_value(stored):
+        strict_mode = strict if strict is not None else is_strict_decrypt_enabled()
+        if strict_mode:
+            raise ValueError("Unencrypted plaintext value rejected in strict decrypt mode.")
         return stored
     parts = stored.split(":", 2)
     if len(parts) != 3 or not parts[1] or not parts[2]:

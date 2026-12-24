@@ -286,3 +286,101 @@ def test_invalid_key_length_and_colon_in_key_id_rejected(monkeypatch):
 
     with pytest.raises(ValueError, match="key_id"):
         parse_encryption_keys("v1$bad:" + ("00" * 32))
+
+
+def test_strict_decrypt_flag_modes(enc_db_client, monkeypatch):
+    _, SessionLocal, _ = enc_db_client
+    monkeypatch.setenv("APP_ENCRYPTION_KEYS", f"v1:{'0d' * 32}")
+    monkeypatch.setenv("APP_ENCRYPTION_ACTIVE_KEY_ID", "v1")
+
+    db = SessionLocal()
+    # Insert legacy unprefixed plaintext row and a literal "enc:fake:123" encrypted row
+    db.execute(
+        text(
+            "INSERT INTO users (name, email, phone, role, account_status, order_emails_enabled, promotional_emails_enabled) "
+            "VALUES ('Plain', 'strict_plain@example.com', '+919855555555', 'BUYER', 'ACTIVE', 1, 0)"
+        )
+    )
+    u_enc = models.User(
+        name="Prefix Strict",
+        email="strict_prefix@example.com",
+        phone="enc:fake:123",
+        hashed_password=hash_password("Pass1234!"),
+        role="BUYER",
+    )
+    db.add(u_enc)
+    db.commit()
+
+    # Default (False): legacy plaintext reads back as-is and encrypted "enc:fake:123" round-trips cleanly
+    monkeypatch.delenv("APP_ENCRYPTION_STRICT_DECRYPT", raising=False)
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.email == "strict_plain@example.com").first().phone == "+919855555555"
+    assert db.query(models.User).filter(models.User.email == "strict_prefix@example.com").first().phone == "enc:fake:123"
+
+    # Strict (True): unprefixed plaintext raises ValueError, while encrypted "enc:fake:123" still decrypts
+    monkeypatch.setenv("APP_ENCRYPTION_STRICT_DECRYPT", "true")
+    db.expire_all()
+    assert db.query(models.User).filter(models.User.email == "strict_prefix@example.com").first().phone == "enc:fake:123"
+    with pytest.raises(ValueError, match="strict decrypt"):
+        _ = db.query(models.User).filter(models.User.email == "strict_plain@example.com").first()
+    db.close()
+
+
+def test_dual_key_rotation_drill_v1_to_v2_and_retire_v1(enc_db_client, monkeypatch):
+    _, SessionLocal, _ = enc_db_client
+    k1 = "11" * 32
+    k2 = "22" * 32
+    monkeypatch.setenv("APP_ENCRYPTION_KEYS", f"v1:{k1}")
+    monkeypatch.setenv("APP_ENCRYPTION_ACTIVE_KEY_ID", "v1")
+
+    db = SessionLocal()
+    u = models.User(
+        name="Rotate User",
+        email="rotate_drill@example.com",
+        phone="+919866666666",
+        hashed_password=hash_password("Pass1234!"),
+        role="BUYER",
+    )
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+
+    o = models.Order(
+        order_number="ORD-ROT-1",
+        buyer_id=u.id,
+        customer_name="Rotate User",
+        customer_email="rotate_drill@example.com",
+        shipping_address="99 Rotation Ave",
+        shipping_phone="+919866666666",
+        total_amount=Decimal("250.00"),
+        status="CONFIRMED",
+    )
+    db.add(o)
+    db.commit()
+
+    unrotated_v1_ct = encrypt_value("+919877777777", aad=b"users.phone")
+    assert unrotated_v1_ct.startswith("enc:v1:")
+
+    # Step 1: Load {v1, v2} with active=v2 and rotate DB rows
+    monkeypatch.setenv("APP_ENCRYPTION_KEYS", f"v1:{k1},v2:{k2}")
+    monkeypatch.setenv("APP_ENCRYPTION_ACTIVE_KEY_ID", "v2")
+    res = backfill_encrypted_pii(db, dry_run=False, rotate_to_active_key=True)
+    assert res["rows_updated"] == 2
+
+    raw_phone = db.execute(text("SELECT phone FROM users WHERE id = :uid"), {"uid": u.id}).scalar()
+    raw_order_phone = db.execute(text("SELECT shipping_phone FROM orders WHERE order_number = 'ORD-ROT-1'")).scalar()
+    assert raw_phone.startswith("enc:v2:")
+    assert raw_order_phone.startswith("enc:v2:")
+
+    # Step 2: Retire v1 (only v2 remains in keyring)
+    monkeypatch.setenv("APP_ENCRYPTION_KEYS", f"v2:{k2}")
+    monkeypatch.setenv("APP_ENCRYPTION_ACTIVE_KEY_ID", "v2")
+    db.expire_all()
+
+    assert db.query(models.User).filter(models.User.id == u.id).first().phone == "+919866666666"
+    assert db.query(models.Order).filter(models.Order.order_number == "ORD-ROT-1").first().shipping_phone == "+919866666666"
+
+    # Unrotated enc:v1: value must fail closed once v1 is retired
+    with pytest.raises(ValueError, match="Unknown encryption key_id 'v1'"):
+        decrypt_value(unrotated_v1_ct, aad=b"users.phone")
+    db.close()
